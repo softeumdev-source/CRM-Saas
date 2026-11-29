@@ -144,7 +144,10 @@ export async function POST(request: Request) {
   }
 
   // ------------------------------------------------------------ anexo
-  const id = crypto.randomUUID();
+  // A Proposta Comercial e o anexo dela compartilham o MESMO id. E assim que o
+  // envio do e-mail sabe qual proposta acabou de sair e a marca como enviada,
+  // sem coluna nova nem adivinhar pelo nome do arquivo.
+  const id = propostaComercial?.id ?? crypto.randomUUID();
   const caminho = caminhoDoAnexo(negocio.tenant_id, negocio.id, id, documento.nome);
   const { error: erroUpload } = await supabase.storage
     .from("documentos")

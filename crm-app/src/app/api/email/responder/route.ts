@@ -404,5 +404,57 @@ export async function POST(request: Request) {
     );
   }
 
+  await marcarPropostasEnviadas(admin, negocio.id, propostaId && propostaPartes.length > 0 ? propostaId : null, anexoIds);
+
   return NextResponse.json({ ok: true, id: linha.id, assunto });
+}
+
+/**
+ * A Proposta Comercial que saiu neste e-mail passa de "gerada" (rascunho) a
+ * "enviada". Ela pode ter ido de dois jeitos:
+ *
+ * - escolhida na lista de propostas do compositor (`propostaId`);
+ * - como o PDF anexado logo depois de gerar em Ações rápidas. Esse anexo tem o
+ *   MESMO id da proposta (`api/documentos/gerar`). Os anexos gerados antes
+ *   disso nao tinham o vinculo: para eles vale a proposta do mesmo negocio
+ *   criada no mesmo minuto que o PDF.
+ *
+ * So mexe em rascunho: uma proposta ja assinada nao volta a "enviada" por ter
+ * sido reenviada. Falhar aqui nao desfaz o e-mail, que ja saiu.
+ */
+async function marcarPropostasEnviadas(
+  admin: ReturnType<typeof createAdminClient>,
+  negocioId: string,
+  propostaId: string | null,
+  anexoIds: string[],
+) {
+  const ids = new Set<string>(propostaId ? [propostaId] : []);
+  if (anexoIds.length > 0) {
+    const [{ data: anexos }, { data: propostas }] = await Promise.all([
+      admin.from("anexos").select("id, nome, origem, criado_em").in("id", anexoIds).eq("negocio_id", negocioId),
+      admin
+        .from("propostas")
+        .select("id, criado_em")
+        .eq("negocio_id", negocioId)
+        .eq("documento", "proposta")
+        .eq("status", "rascunho"),
+    ]);
+    for (const a of anexos ?? []) {
+      if (a.origem !== "proposta" || !a.nome.startsWith("Proposta-Comercial")) continue;
+      const mesma = (propostas ?? []).find((p) => p.id === a.id);
+      const doMesmoMinuto = (propostas ?? []).find(
+        (p) => p.criado_em && Math.abs(new Date(p.criado_em).getTime() - new Date(a.criado_em).getTime()) < 120_000,
+      );
+      const alvo = mesma ?? doMesmoMinuto;
+      if (alvo) ids.add(alvo.id);
+    }
+  }
+  if (ids.size === 0) return;
+  await admin
+    .from("propostas")
+    .update({ status: "enviada", enviada_em: new Date().toISOString() })
+    .in("id", [...ids])
+    .eq("negocio_id", negocioId)
+    .eq("documento", "proposta")
+    .eq("status", "rascunho");
 }

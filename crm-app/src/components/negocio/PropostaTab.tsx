@@ -45,13 +45,21 @@ function semDuplicadas<T extends { id: string }>(lista: T[]): T[] {
 // primitivo, como na aba E-mail do mesmo card.
 const STATUS_TOM: Record<string, Tom> = {
   rascunho: "neutro",
-  enviada: "alerta",
+  enviada: "info",
   assinada: "ok",
   cancelada: "risco",
 };
 
 // A proposta vale 30 dias para aceite (a partir da emissão). Passado esse prazo,
 // e ainda não assinada, sinaliza que é preciso gerar uma nova.
+/** A situação como a pessoa fala: "rascunho" é a proposta gerada que ainda não saiu. */
+const ROTULO_STATUS: Record<string, string> = {
+  rascunho: "Gerada",
+  enviada: "Enviada",
+  assinada: "Assinada",
+  cancelada: "Cancelada",
+};
+
 const VALIDADE_PROPOSTA_DIAS = 30;
 function diasDesde(iso?: string | null): number | null {
   if (!iso) return null;
@@ -526,8 +534,8 @@ export function PropostaTab({
                           <Selo tom="risco" icone={AlertTriangle}>Vencida · gere nova</Selo>
                         </span>
                       )}
-                      <Selo tom={STATUS_TOM[p.status] ?? "neutro"} className="capitalize">
-                        {p.status}
+                      <Selo tom={STATUS_TOM[p.status] ?? "neutro"}>
+                        {ROTULO_STATUS[p.status] ?? p.status}
                       </Selo>
                     </div>
                   </div>
