@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { KanbanPageClient } from "@/components/KanbanPageClient";
 import { ProspeccaoClient, TrocaDeVisao, type DadosDaProspeccao } from "@/components/ProspeccaoClient";
 import { buscarAprovacoesDoBoard, buscarCotaDeEmail, carregarBoard, mapaDeAprovacoes } from "@/lib/board";
-import { NENHUM_FUNIL, carregarEtapas, carregarPipeline } from "@/lib/pipelines";
+import { NENHUM_FUNIL, carregarEtapas, carregarPipeline, carregarPipelinePorId, etapaDaEntrega } from "@/lib/pipelines";
 import { SELECT_NEGOCIO_COMPLETO, type NegocioComRelacoes } from "@/lib/types";
 
 /**
@@ -40,6 +40,9 @@ export default async function SdrPage({
   }
 
   const pipeline = await carregarPipeline(supabase, "sdr");
+  // "Converter em negocio" entrega no funil de destino (o de vendas), na etapa
+  // que casa com a de entrega deste funil — a mesma regra da ficha.
+  const destino = await carregarPipelinePorId(supabase, pipeline?.pipeline_destino_id);
   const pipelineId = pipeline?.id ?? NENHUM_FUNIL;
 
   const [
@@ -81,6 +84,9 @@ export default async function SdrPage({
     buscarCotaDeEmail(supabase),
   ]);
 
+  const etapasDestino = destino ? await carregarEtapas(supabase, destino.id) : [];
+  const etapaConversao = destino ? etapaDaEntrega(etapas, etapasDestino) : undefined;
+
   const dados: DadosDaProspeccao = {
     pipelineId: pipeline?.id ?? null,
     etapas,
@@ -94,6 +100,7 @@ export default async function SdrPage({
     emailConfig: emailConfig ?? null,
     expediente: expediente ?? null,
     cota,
+    conversao: destino && etapaConversao ? { etapa: etapaConversao, funil: destino.nome } : null,
   };
 
   return <ProspeccaoClient {...dados} />;

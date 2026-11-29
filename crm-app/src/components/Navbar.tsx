@@ -18,7 +18,7 @@ import {
   Loader2,
   Trash2,
   CalendarClock,
-  Radar,
+  Bot,
   Inbox,
   Moon,
   Sun,
@@ -102,15 +102,16 @@ export function Navbar({ usuario }: { usuario: UsuarioComTenant }) {
     router.refresh();
   };
 
+  // A ordem do Softeum CRM: Funil de vendas, Agenda, Prospecção.
   const links: { href: string; label: string; icon: typeof Kanban; contador?: number }[] = [
-    { href: "/", label: "Pipeline Kanban", icon: Kanban },
+    { href: "/", label: "Funil de vendas", icon: Kanban },
+    { href: "/agenda", label: "Agenda", icon: CalendarClock },
   ];
   // O board do SDR so aparece para quem opera ele. Um vendedor que abrisse
   // /sdr veria um board vazio, porque a RLS nao lhe mostra lead nenhum de la.
   if (usuario.role === "sdr" || usuario.role === "admin") {
-    links.push({ href: "/sdr", label: "Prospecção", icon: Radar });
+    links.push({ href: "/sdr", label: "Prospecção", icon: Bot });
   }
-  links.push({ href: "/agenda", label: "Agenda", icon: CalendarClock });
   // A quarentena so entra no menu QUANDO TEM ALGO nela.
   //
   // Ela cai aqui quando um contato tem mais de um negocio aberto e a resposta
