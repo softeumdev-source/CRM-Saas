@@ -6,16 +6,9 @@ import { BarraDoTopo, Botao, CabecalhoDaPagina } from "@/components/ui";
 import { AgendarReuniao } from "@/components/agenda/AgendarReuniao";
 import type { NegocioAgendavel } from "@/components/agenda/tipos";
 import type { EventoDaAgenda } from "@/lib/google/agenda";
-import {
-  SemanaDaAgenda,
-  comoDataLocal,
-  inicioDaSemana,
-  meiaNoite,
-  useMontado,
-  useSemanaInteira,
-} from "@/components/agenda/SemanaDaAgenda";
+import { comoDataLocal, useMontado } from "@/components/agenda/SemanaDaAgenda";
+import { MesDaAgenda, inicioDaGrade, type RetornoDaAgenda } from "@/components/agenda/MesDaAgenda";
 
-const UM_DIA_MS = 86_400_000;
 
 /** Teto da recarga automática ao voltar para a aba. */
 const INTERVALO_GOOGLE_MS = 120_000;
@@ -41,101 +34,47 @@ type EstadoDoGoogle =
  */
 export function AgendaClient({
   negociosAgendaveis = [],
+  retornos = [],
   vendedor,
 }: {
-  /** Negócios abertos e visíveis, para o seletor do agendamento. */
   negociosAgendaveis?: NegocioAgendavel[];
-  /**
-   * Quem assina o convite de reunião — o nome da caixa comercial
-   * (`tenants.caixa_email_nome`), e não o de quem clicou em agendar. Mesma
-   * fonte do `From:` do e-mail: o cliente conhece uma pessoa só.
-   */
+  /** Leads em nutricao com data de retomada: aparecem no dia em que voltam. */
+  retornos?: RetornoDaAgenda[];
   vendedor: string;
 }) {
   const montado = useMontado();
-  const semanaInteira = useSemanaInteira();
-  /**
-   * O dia escolhido, como `AAAA-MM-DD`. `null` = "a semana de hoje".
-   *
-   * String e não `Date` porque é o que vai e volta da URL sem ambiguidade de
-   * fuso — o mesmo motivo de `comoDataLocal` existir.
-   */
-  const [dia, setDia] = useState<string | null>(null);
+  const [mesEscolhido, setMesEscolhido] = useState<string | null>(null);
   const [google, setGoogle] = useState<EstadoDoGoogle>({ estado: "carregando" });
-  /** Verdadeiro durante QUALQUER busca, não só a primeira. Ver `buscarGoogle`. */
   const [buscando, setBuscando] = useState(true);
-  const [agendando, setAgendando] = useState(false);
+  const [agendando, setAgendando] = useState<{ quando?: Date } | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
-  /** Sete dias no desktop, três no celular — a grade continua grade. */
-  const quantosDias = semanaInteira ? 7 : 3;
-
-  /**
-   * A semana só existe DEPOIS de montar, e isso não é preciosismo.
-   *
-   * O servidor roda em UTC e o navegador no fuso de quem olha. Num sábado às
-   * 21h de Brasília já é domingo em UTC — os dois lados calculariam semanas
-   * diferentes e a hidratação divergiria numa tela que é toda data. Enquanto
-   * `montado` é falso a grade não desenha, e é honesto: sem o Google
-   * respondido não há o que desenhar mesmo.
-   */
-  const inicio = useMemo(() => {
+  // O mes da tela vem de ?mes=AAAA-MM (link compartilhavel) ou e o atual.
+  const mes = useMemo(() => {
     if (!montado) return null;
-    // A semana pedida pela URL, na primeira pintura; depois, a que a pessoa
-    // escolheu. Ler `location` aqui é seguro porque `montado` já garante que
-    // isto só roda no navegador.
-    const daUrl = dia ?? new URLSearchParams(window.location.search).get("semana");
-    const base = daUrl ? new Date(`${daUrl}T00:00:00`) : new Date();
-    const valida = Number.isNaN(base.getTime()) ? new Date() : base;
-    // No desktop a grade é sempre domingo→sábado; no celular ela começa no dia
-    // escolhido, senão as setas de 3 em 3 nunca sairiam do começo da semana.
-    return semanaInteira ? inicioDaSemana(valida) : meiaNoite(valida);
-  }, [montado, dia, semanaInteira]);
+    const daUrl = mesEscolhido ?? new URLSearchParams(window.location.search).get("mes");
+    const m = daUrl && /^\d{4}-\d{2}$/.test(daUrl) ? new Date(`${daUrl}-01T00:00:00`) : new Date();
+    return new Date(m.getFullYear(), m.getMonth(), 1);
+  }, [montado, mesEscolhido]);
 
-  /**
-   * A semana mora na URL.
-   *
-   * Sem isso, recarregar a página, voltar do modal de agendamento ou mandar o
-   * link para alguém devolvia sempre a semana atual — e não havia como apontar
-   * para uma semana específica. `replaceState` e não `router.push`: trocar de
-   * semana não é navegar, e empilhar histórico faria o "voltar" do navegador
-   * andar semana a semana.
-   */
   useEffect(() => {
-    if (!inicio) return;
+    if (!mes) return;
     const url = new URL(window.location.href);
-    url.searchParams.set("semana", comoDataLocal(inicio));
+    url.searchParams.delete("semana");
+    url.searchParams.set("mes", `${mes.getFullYear()}-${String(mes.getMonth() + 1).padStart(2, "0")}`);
     window.history.replaceState(null, "", url);
-  }, [inicio]);
-
-  const naSemanaAtual = useMemo(() => {
-    if (!inicio || !montado) return false;
-    const agora = semanaInteira ? inicioDaSemana(new Date()) : meiaNoite(new Date());
-    return agora.getTime() === inicio.getTime();
-  }, [inicio, montado, semanaInteira]);
+  }, [mes]);
 
   const andar = (passos: number) => {
-    if (!inicio) return;
-    setDia(comoDataLocal(new Date(inicio.getTime() + passos * quantosDias * UM_DIA_MS)));
+    if (!mes) return;
+    const d = new Date(mes.getFullYear(), mes.getMonth() + passos, 1);
+    setMesEscolhido(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
   };
 
-  /**
-   * A agenda do Google fica FORA do `useSincronizacao` de propósito.
-   *
-   * Aquele gancho recarrega a cada 8 s quando o websocket não sobe, e é o certo
-   * para o nosso banco. Bater na Google nesse ritmo seria queimar cota da conta
-   * de alguém para redesenhar uma grade que muda algumas vezes por dia. Aqui a
-   * recarga é: ao montar, ao TROCAR DE SEMANA, ao voltar para a aba (no máximo
-   * de dois em dois minutos) e depois de agendar.
-   */
   const ultimaBusca = useRef(0);
   const buscarGoogle = useCallback(async (de: Date, dias: number, forcar = false) => {
     if (!forcar && Date.now() - ultimaBusca.current < INTERVALO_GOOGLE_MS) return;
     ultimaBusca.current = Date.now();
-    // `buscando` cobre TODA busca. O `carregando` de antes era
-    // `google.estado === "carregando"`, que só é verdade antes da PRIMEIRA
-    // resposta: trocar de semana esvaziava a lista e desenhava a grade vazia,
-    // sem uma palavra, até a Google responder. Parecia que não havia reuniões.
     setBuscando(true);
     try {
       const resp = await fetch(`/api/google/eventos?de=${comoDataLocal(de)}&dias=${dias}`);
@@ -158,13 +97,13 @@ export function AgendaClient({
     }
   }, []);
 
-  // A regra `set-state-in-effect` acusa qualquer efeito que chame função que
-  // mexe em estado, mesmo quando TODO `setState` acontece depois de um `await`
-  // — medido com uma sonda: a busca assíncrona é acusada igual à atribuição
-  // síncrona. `buscarGoogle` só escreve quando a Google responde, e buscar
-  // dado ao montar é o que efeito serve para fazer.
+  // A grade do mes tem 6 semanas (42 dias) a partir da segunda-feira.
+  const inicio = useMemo(() => (mes ? inicioDaGrade(mes) : null), [mes]);
+  const quantosDias = 42;
+
   useEffect(() => {
     if (!inicio) return;
+    // Busca ao trocar de mes; o "carregando" que ela liga e o efeito desejado.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void buscarGoogle(inicio, quantosDias, true);
     const aoVoltar = () => {
@@ -176,7 +115,7 @@ export function AgendaClient({
       document.removeEventListener("visibilitychange", aoVoltar);
       window.removeEventListener("focus", aoVoltar);
     };
-  }, [buscarGoogle, inicio, quantosDias]);
+  }, [buscarGoogle, inicio]);
 
   const eventos = google.estado === "conectada" ? google.eventos : [];
 
@@ -191,7 +130,7 @@ export function AgendaClient({
     <BarraDoTopo
       titulo="Agenda"
       acoes={
-        <Botao variante="primario" icone={CalendarPlus} onClick={() => setAgendando(true)}>
+        <Botao variante="primario" icone={CalendarPlus} onClick={() => setAgendando({})}>
           Agendar reunião
         </Botao>
       }
@@ -199,7 +138,7 @@ export function AgendaClient({
     <div className="max-w-pagina mx-auto w-full px-4 sm:px-6 py-6 flex flex-col flex-1 min-h-0 gap-4">
       <CabecalhoDaPagina
         titulo="Agenda"
-        descricao="As reuniões da sua agenda do Google na semana. Clique em Agendar reunião para marcar com um cliente."
+        descricao="Reuniões da sua agenda do Google e retornos programados do funil. Clique num dia para agendar uma reunião."
       />
 
       {google.estado === "indisponivel" && (
@@ -225,17 +164,20 @@ export function AgendaClient({
         </p>
       )}
 
-      {inicio ? (
-        <SemanaDaAgenda
+      {mes ? (
+        <MesDaAgenda
+          mes={mes}
           eventos={eventos}
-          inicio={inicio}
-          quantosDias={quantosDias}
+          retornos={retornos}
           carregando={buscando}
-          naSemanaAtual={naSemanaAtual}
           onAnterior={() => andar(-1)}
           onSeguinte={() => andar(1)}
-          onHoje={() => setDia(null)}
-          onEscolherData={setDia}
+          onHoje={() => setMesEscolhido(null)}
+          onEscolherDia={(dia) => {
+            const quando = new Date(dia);
+            quando.setHours(10, 0, 0, 0);
+            setAgendando({ quando });
+          }}
         />
       ) : (
         <div className="flex-1 min-h-96 rounded-2xl border border-fio bg-superficie" aria-hidden />
@@ -245,7 +187,8 @@ export function AgendaClient({
           o formulário limpo, sem um efeito zerando campo por campo. */}
       {agendando && (
         <AgendarReuniao
-          aoFechar={() => setAgendando(false)}
+          quandoInicial={agendando.quando}
+          aoFechar={() => setAgendando(null)}
           negocios={negociosAgendaveis}
           vendedor={vendedor}
           aoAgendado={(r) => {

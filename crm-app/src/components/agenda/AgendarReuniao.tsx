@@ -47,6 +47,7 @@ export function AgendarReuniao({
   vendedor,
   aoAgendado,
   edicao,
+  quandoInicial,
 }: {
   aoFechar: () => void;
   /** Um só (a partir do card) ou vários (a partir da Agenda). */
@@ -67,11 +68,13 @@ export function AgendarReuniao({
    * negócio opcional.
    */
   edicao?: ReuniaoParaEditar;
+  /** Dia escolhido no calendario da Agenda: o formulario ja abre nele. */
+  quandoInicial?: Date;
 }) {
   const editando = !!edicao;
   const [negocioId, setNegocioId] = useState(negocioIdInicial || negocios[0]?.id || "");
   const [quando, setQuando] = useState(
-    edicao ? paraInputDataHora(new Date(edicao.quando)) : "",
+    edicao ? paraInputDataHora(new Date(edicao.quando)) : quandoInicial ? paraInputDataHora(quandoInicial) : "",
   );
   /**
    * String, e vazia significa "não mexer".
