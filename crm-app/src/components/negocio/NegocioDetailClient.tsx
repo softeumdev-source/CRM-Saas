@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useId, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowRightLeft, Building2, CalendarPlus, Mail, MessageCircle, Phone, RotateCcw, Trophy, XCircle, CheckCircle2, Clock, CalendarClock, AlertTriangle } from "lucide-react";
+import { ArrowRightLeft, CalendarPlus, ChevronRight, Mail, MessageCircle, Pencil, Phone, RotateCcw, Trophy, User, X, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useSincronizacao } from "@/lib/supabase/realtime";
 import type { EtapaPipeline, NegocioComRelacoes, Plano, PropostaComRelacoes, Usuario } from "@/lib/types";
-import { SELECT_NEGOCIO_COMPLETO, formatarMoeda, resultadoDaEtapa, type Aba } from "@/lib/types";
+import { SELECT_NEGOCIO_COMPLETO, formatarMoeda, iniciais, resultadoDaEtapa, type Aba } from "@/lib/types";
 import { linkDeEmail, linkDeTelefone, linkDoWhatsapp } from "@/lib/contato";
 import {
   descreverPrazo,
@@ -237,6 +237,21 @@ export function NegocioDetailClient({
   // de entregar. Um SDR que entrega um lead não pode cair no board do vendedor.
   const voltarPara = pipeline?.chave === "sdr" ? "/sdr" : "/";
 
+  // Esc fecha a ficha e volta ao funil, como no Softeum CRM — mas so quando
+  // nenhum dialogo esta aberto (o Esc de um modal e do modal) e o foco nao
+  // esta num campo, onde Esc e desfazer, nao sair.
+  useEffect(() => {
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      const alvo = e.target as HTMLElement | null;
+      if (alvo?.closest("input, textarea, select, [contenteditable='true']")) return;
+      router.push(voltarPara);
+    };
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, [router, voltarPara]);
+
   // O outro lado do corredor: para quem este funil entrega, ou de quem ele
   // recebe. Os dois já vêm do servidor, então mover nos dois sentidos não
   // custa consulta nenhuma a mais.
@@ -417,57 +432,180 @@ export function NegocioDetailClient({
     return !titulo.includes(empresa) && !empresa.includes(titulo);
   })();
 
-  return (
-    <div className="max-w-6xl mx-auto w-full px-4 sm:px-6 py-6 space-y-5">
-      {/* `voltarPara`, e nao "/". Este link estava fixo no board do vendedor
-          enquanto as CINCO outras saidas desta tela (fechar, entregar, no-show,
-          mover de funil) ja usavam `voltarPara` — calculado tres linhas acima.
-          Um SDR abria um lead de prospeccao, clicava aqui e caia no board de
-          Vendas, que a RLS mostra vazio para ele: parecia que os leads tinham
-          sumido. */}
-      <Link
-        href={voltarPara}
-        className="inline-flex items-center gap-1.5 text-rotulo font-medium text-tinta-suave hover:text-acento"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" /> Voltar ao pipeline
-      </Link>
+  const empresa = negocio.contato?.empresa || negocio.contato?.nome || negocio.titulo;
+  const etapasDaBarra = etapasParaEscolher(etapas, negocio.etapa_id);
+  const indiceAtual = etapasDaBarra.findIndex((e) => e.id === negocio.etapa_id);
+  const etapaAberta = resultadoDaEtapa(negocio.etapa) === null && negocio.etapa?.funcao !== "nutricao";
+  const naoLidas = negocio.respostas_nao_lidas ?? 0;
+  const emNutricao = negocio.etapa?.funcao === "nutricao";
 
-      <div className="bg-superficie rounded-2xl border border-fio shadow-cartao p-5">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <Building2 className="h-5 w-5 shrink-0 text-acento" aria-hidden />
-              {/* 28px, e não 20px.
-                  O cabeçalho não tinha UM elemento com permissão de ser
-                  grande. Eu tinha dado esse papel ao valor — e a medição no
-                  banco mostrou que isso não resolve: SEIS dos dez negócios têm
-                  `valor = 0`, então na maioria dos cards que se abre o número
-                  grande simplesmente não existe e a tela volta a não ter
-                  âncora nenhuma.
-                  A empresa existe em todos. Ela É o assunto de um negócio, e é
-                  o que a pessoa procura quando bate o olho. */}
-              <h1 className="text-display font-semibold text-tinta leading-tight">
-                {negocio.contato?.empresa || negocio.contato?.nome}
-              </h1>
+  /**
+   * O clique numa seta da barra de etapas.
+   *
+   * Ganho e perda NAO sao uma troca de etapa qualquer: passam pelo mesmo
+   * dialogo dos botoes "Ganho"/"Perdido" (que grava o motivo e fecha o
+   * negocio). No Softeum CRM era igual — a seta de "Perdido" pedia o motivo.
+   */
+  const escolherEtapa = (etapa: EtapaPipeline) => {
+    if (etapa.id === negocio.etapa_id) return;
+    const resultado = resultadoDaEtapa(etapa);
+    if (resultado !== null) {
+      setMotivoPerda("");
+      setEncerrando(resultado);
+      return;
+    }
+    void mudarEtapa(etapa.id);
+  };
+
+  return (
+    // A FICHA DO NEGOCIO no fluxo do Softeum CRM: barra de cima com fechar e o
+    // caminho, a barra de etapas em setas, o painel lateral com quem e o
+    // cliente e como anda o negocio, e as abas de trabalho a direita.
+    // No desktop cada coluna rola sozinha; abaixo de `lg` a pagina rola inteira.
+    <div className="flex flex-1 flex-col lg:min-h-0">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-fio bg-superficie px-4 py-3 sm:px-5">
+        <Link
+          href={voltarPara}
+          title="Fechar (Esc)"
+          aria-label="Fechar e voltar ao funil"
+          className="foco inline-flex items-center justify-center rounded-lg p-2 text-tinta-suave transition-colors duration-150 ease-out hover:bg-recuo hover:text-tinta pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        >
+          <X className="h-4.5 w-4.5" />
+        </Link>
+        <nav aria-label="Caminho" className="flex min-w-0 items-center gap-1.5 text-rotulo text-tinta-suave">
+          <Link href={voltarPara} className="foco shrink-0 rounded hover:text-acento">
+            {pipeline?.nome || "Funil"}
+          </Link>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="shrink-0">{negocio.etapa?.nome || "Sem etapa"}</span>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="truncate font-semibold text-tinta">{empresa}</span>
+        </nav>
+
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {/* Agendar e a acao principal da ficha, como no Softeum: e o que
+              move um negocio adiante. Agendar tambem entrega (ver aoAgendado). */}
+          <Botao variante="primario" tamanho="sm" icone={CalendarPlus} onClick={() => setAgendando(true)}>
+            Agendar reunião
+          </Botao>
+          {outroFunil && (
+            <MoverDeFunil
+              negocio={negocio}
+              outroFunil={outroFunil}
+              aoMover={() => {
+                router.push(voltarPara);
+                router.refresh();
+              }}
+            />
+          )}
+          {/* O SDR nao fecha venda: o que ele faz com um lead pronto e entregar. */}
+          {entrega && (
+            <Botao
+              tamanho="sm"
+              icone={ArrowRightLeft}
+              onClick={() => {
+                // Pre-seleciona quem era o dono ANTES de o lead ir para o SDR,
+                // se essa pessoa ainda pode receber.
+                const origem = negocio.vendedor_origem_id;
+                setDestinatario(origem && entrega.responsaveis.some((v) => v.id === origem) ? origem : "");
+                setEntregando(true);
+              }}
+            >
+              Entregar ao vendedor
+            </Botao>
+          )}
+          {podeFechar.ganho && (
+            <button
+              onClick={() => {
+                setMotivoPerda("");
+                setEncerrando(true);
+              }}
+              className="foco inline-flex items-center gap-1.5 rounded-lg bg-ok-solido px-2.5 py-1.5 text-rotulo font-semibold text-ok-tinta transition-[background-color,scale] duration-150 ease-out hover:bg-ok-solido-hover active:scale-98 pointer-coarse:min-h-11"
+            >
+              <Trophy className="h-3.5 w-3.5" aria-hidden /> Ganho
+            </button>
+          )}
+          {podeFechar.perda && (
+            <button
+              onClick={() => {
+                setMotivoPerda("");
+                setEncerrando(false);
+              }}
+              className="foco inline-flex items-center gap-1.5 rounded-lg border border-fio bg-superficie px-2.5 py-1.5 text-rotulo font-semibold text-risco transition-[background-color,scale] duration-150 ease-out hover:bg-risco-fraco active:scale-98 pointer-coarse:min-h-11"
+            >
+              <XCircle className="h-3.5 w-3.5" aria-hidden /> {entrega ? "Descartar" : "Perdido"}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* A barra de etapas: o funil inteiro numa linha, cada etapa um botao.
+          Substitui o <select> de etapa — mover continua a um clique, mas agora
+          a pessoa ve onde o negocio esta e o que vem depois. */}
+      <div className="border-b border-fio bg-superficie px-4 py-3 sm:px-5">
+        <div className="flex gap-0.5 overflow-x-auto" role="group" aria-label="Etapas do funil">
+          {etapasDaBarra.map((et, i) => {
+            const atual = et.id === negocio.etapa_id;
+            const resultado = resultadoDaEtapa(et);
+            const feita = etapaAberta && indiceAtual >= 0 && i < indiceAtual;
+            const cor = atual
+              ? resultado === true
+                ? "bg-ok-solido text-ok-tinta"
+                : resultado === false
+                  ? "bg-risco-solido text-risco-tinta"
+                  : et.funcao === "nutricao"
+                    ? "bg-info text-superficie"
+                    : "bg-acento-solido text-acento-tinta"
+              : feita
+                ? "bg-acento-fraco text-acento hover:text-tinta"
+                : "bg-recuo text-tinta-suave hover:text-tinta";
+            return (
+              <button
+                key={et.id}
+                type="button"
+                onClick={() => escolherEtapa(et)}
+                aria-current={atual ? "step" : undefined}
+                title={et.nome}
+                className={`seta-de-etapa foco min-w-24 flex-1 truncate px-3 py-2 text-rotulo font-semibold transition-[background-color,color] duration-150 ease-out pointer-coarse:min-h-11 ${cor}`}
+              >
+                {et.nome}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="flex-1 lg:grid lg:min-h-0 lg:grid-cols-[330px_minmax(0,1fr)]">
+        {/* ---------- painel lateral: quem e o cliente e como anda o negocio */}
+        <aside className="border-b border-fio bg-superficie p-5 lg:overflow-y-auto lg:border-b-0 lg:border-r">
+          <div className="mb-4 flex items-center gap-3">
+            <div
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-corpo-lg font-semibold text-white"
+              style={{ background: negocio.etapa?.cor || "var(--cor-acento-solido)" }}
+              aria-hidden
+            >
+              {iniciais(empresa || "?")}
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-titulo font-semibold text-tinta">{empresa}</h1>
+              <p className="truncate text-rotulo text-tinta-suave">
+                {tituloDiferenteDaEmpresa ? negocio.titulo : negocio.contato?.area || pipeline?.nome || "Cliente"}
+              </p>
+            </div>
+          </div>
+
+          {(fechado || (negocio.vendedor_origem_id && entrega)) && (
+            <div className="mb-4 flex flex-wrap gap-2">
               {fechado && (
                 <span
-                  className={`px-2.5 py-1 text-rotulo font-medium rounded-full ${
-                    negocio.ganho
-                      ? "bg-ok-fraco text-ok"
-                      : "bg-risco-fraco text-risco"
+                  className={`rounded-full px-2.5 py-1 text-rotulo font-medium ${
+                    negocio.ganho ? "bg-ok-fraco text-ok" : "bg-risco-fraco text-risco"
                   }`}
                 >
                   {negocio.ganho ? "Ganho" : "Perdido"}
                 </span>
               )}
-              {/* Este lead NAO e frio: um vendedor ja falou com essa pessoa e a
-                  parqueou para depois. Sem este selo, quem pega o card no board
-                  do SDR abre uma cadencia de primeiro contato com alguem que ja
-                  conhece a empresa — e o cliente percebe.
-
-                  So aparece enquanto o lead esta em reaquecimento (ou seja, no
-                  funil de prospeccao). Depois de entregue, a informacao vira
-                  historico e sai da frente. */}
+              {/* Lead que ja falou com um vendedor e voltou: nao e frio. */}
               {negocio.vendedor_origem_id && entrega && (
                 <span
                   className="inline-flex items-center gap-1 rounded-full bg-info-fraco px-2.5 py-1 text-rotulo font-medium text-info"
@@ -477,304 +615,210 @@ export function NegocioDetailClient({
                 </span>
               )}
             </div>
-            {/* UMA linha de apoio, e não três blocos empilhados.
-                O `negocios.titulo` só aparece quando diz algo que o nome da
-                empresa já não disse — e medido no banco, em NOVE dos dez
-                negócios ele é o próprio nome da empresa ("Grupo ALAP" /
-                "Grupo ALAP", "Procempa" / "Procempa"). O cabeçalho escrevia a
-                mesma palavra duas vezes, uma embaixo da outra.
+          )}
 
-                O valor desce de 28px para cá: com 6 dos 10 negócios em zero,
-                pendurar a hierarquia da tela nele deixava a maioria dos cards
-                sem âncora nenhuma. Quem é grande agora é a empresa, que existe
-                sempre. E sem valor a linha DIZ isso, em vez de sumir — "a
-                definir" é um pendência, não um vazio. */}
-            <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 text-rotulo text-tinta-suave">
-              {(negocio.valor ?? 0) > 0 ? (
-                <span className="text-titulo font-medium text-tinta tabular">
-                  {formatarMoeda(negocio.valor)}
-                  <span className="text-rotulo font-normal text-tinta-suave"> /mês</span>
-                </span>
-              ) : (
-                <span className="text-corpo text-tinta-fraca">Valor a definir</span>
-              )}
-              <span aria-hidden>·</span>
-              <span className="tabular">{negocio.probabilidade ?? 0}% de chance</span>
-              {tituloDiferenteDaEmpresa ? (
+          <div className="mb-4 rounded-xl bg-ok-fraco px-3.5 py-3">
+            <p className="text-rotulo text-tinta-suave">Valor mensal do negócio</p>
+            {(negocio.valor ?? 0) > 0 ? (
+              <p className="text-titulo font-semibold text-ok tabular">{formatarMoeda(negocio.valor)}</p>
+            ) : (
+              <p className="text-corpo-lg font-medium text-tinta-suave">A definir</p>
+            )}
+            <p className="text-rotulo text-tinta-suave tabular">{negocio.probabilidade ?? 0}% de chance</p>
+          </div>
+
+          <SecaoLateral titulo="Contato">
+            <LinhaLateral icone={User}>
+              {negocio.contato?.nome ? (
                 <>
-                  <span aria-hidden>·</span>
-                  <span className="min-w-0 truncate">{negocio.titulo}</span>
+                  {negocio.contato.nome}
+                  {negocio.contato.cargo ? <span className="text-tinta-suave"> · {negocio.contato.cargo}</span> : null}
                 </>
-              ) : null}
-            </p>
-            {/* Os dados do contato deixam de ser texto e viram AÇÃO. Antes
-                eram três spans: para falar com o cliente era preciso
-                selecionar, copiar e trocar de aplicativo.
-
-                O número do WhatsApp é normalizado (`lib/contato.ts`): o cadastro
-                guarda "(11) 99999-8888" e o `wa.me` exige dígitos com código do
-                país. Quando não dá para ter certeza — número sem DDD, por
-                exemplo — o botão SOME em vez de abrir conversa com o número de
-                outra pessoa. */}
-            <div className="flex items-center gap-2 mt-2 flex-wrap">
-              <ContatoAcao
-                href={linkDoWhatsapp(negocio.contato?.whatsapp || negocio.contato?.telefone)}
-                icone={MessageCircle}
-                rotulo={negocio.contato?.whatsapp || negocio.contato?.telefone || ""}
-                titulo="Abrir conversa no WhatsApp"
-                externo
-              />
-              <ContatoAcao
-                href={linkDeEmail(negocio.contato?.email)}
-                icone={Mail}
-                rotulo={negocio.contato?.email || ""}
-                titulo="Escrever para este e-mail"
-              />
-              {/* Só quando o telefone é DIFERENTE do WhatsApp: repetir o mesmo
-                  número em dois chips é ruído, não opção. */}
-              {negocio.contato?.telefone &&
-                negocio.contato.telefone !== negocio.contato?.whatsapp && (
-                  <ContatoAcao
-                    href={linkDeTelefone(negocio.contato.telefone)}
-                    icone={Phone}
-                    rotulo={negocio.contato.telefone}
-                    titulo="Ligar"
-                  />
-                )}
-              {/* A terceira forma de alcançar o cliente, ao lado das outras
-                  duas. Antes, marcar uma reunião custava seis passos dentro da
-                  aba Cadência — registrar uma atividade, marcar "agendar
-                  próximo", escolher tipo e data, salvar, achar a linha na lista
-                  e só então pedir o convite. Ninguém agenda assim, e era por
-                  isso que o Google Agenda parecia não existir aqui.
-
-                  Este é um BOTÃO no meio de links: agendar muda o estado do
-                  mundo (cria evento e manda e-mail ao cliente), enquanto os
-                  outros três só abrem um aplicativo. */}
-              <button
-                type="button"
-                onClick={() => setAgendando(true)}
-                title="Agendar reunião com Meet e convite"
-                className="foco inline-flex max-w-full items-center gap-1.5 rounded-lg border border-fio bg-recuo px-2.5 py-1.5 text-rotulo text-tinta transition-colors duration-150 ease-out hover:border-fio-forte hover:text-acento pointer-coarse:min-h-11"
-              >
-                <CalendarPlus className="h-3.5 w-3.5 shrink-0 text-tinta-suave" aria-hidden />
-                <span className="truncate">Agendar reunião</span>
-              </button>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Mover de funil nos DOIS sentidos, sempre disponível. O botão
-                "Entregar ao vendedor" abaixo continua existindo porque ele faz
-                outra coisa: escolhe UMA pessoa para assumir. Este aqui é a
-                saída geral — inclusive a volta de Vendas para prospecção, que
-                antes só acontecia como resposta a "não compareceu". */}
-            {outroFunil && (
-              <MoverDeFunil
-                negocio={negocio}
-                outroFunil={outroFunil}
-                aoMover={() => {
-                  router.push(voltarPara);
-                  router.refresh();
-                }}
-              />
-            )}
-            {/* O SDR não fecha venda: o que ele faz com um lead pronto é
-                entregar. Por isso a ação principal do funil de prospecção é
-                esta, e "Ganhei" nem chega a existir lá. */}
-            {entrega && (
-              <button
-                onClick={() => {
-                  // Pre-seleciona quem era o dono ANTES de o lead ir para o
-                  // SDR. Dois caminhos gravam `vendedor_origem_id`: o lead que
-                  // voltou da nutricao, e o lead mandado para a prospeccao a
-                  // partir da carteira de um vendedor. Nos dois, devolver ao
-                  // rodizio jogaria fora o relacionamento ja construido.
-                  //
-                  // So se ele ainda estiver entre os que podem receber: um
-                  // vendedor desativado nao pode ser pre-selecionado, ou a
-                  // entrega falharia com o campo parecendo preenchido.
-                  const origem = negocio.vendedor_origem_id;
-                  setDestinatario(
-                    origem && entrega?.responsaveis.some((v) => v.id === origem) ? origem : '',
-                  );
-                  setEntregando(true);
-                }}
-                className="foco flex items-center gap-1.5 px-3 py-2 text-rotulo font-medium text-acento bg-acento-fraco hover:bg-acento-fraco rounded-xl transition-colors duration-150 ease-out"
-              >
-                <ArrowRightLeft className="h-3.5 w-3.5" /> Entregar ao vendedor
-              </button>
-            )}
-            {podeFechar.ganho && (
-              <button
-                onClick={() => { setMotivoPerda(''); setEncerrando(true); }}
-                className="foco flex items-center gap-1.5 px-3 py-2 text-rotulo font-medium text-ok bg-ok-fraco hover:bg-ok-fraco rounded-xl transition-colors duration-150 ease-out"
-              >
-                <Trophy className="h-3.5 w-3.5" /> Ganhei
-              </button>
-            )}
-            {podeFechar.perda && (
-              <button
-                onClick={() => { setMotivoPerda(''); setEncerrando(false); }}
-                className="foco flex items-center gap-1.5 px-3 py-2 text-rotulo font-medium text-risco bg-risco-fraco hover:bg-risco-fraco rounded-xl transition-colors duration-150 ease-out"
-              >
-                <XCircle className="h-3.5 w-3.5" /> {entrega ? "Descartar" : "Perdi"}
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Eram TRÊS pílulas tingidas do mesmo tamanho e do mesmo peso, e duas
-            delas contavam o MESMO fato: "Atividade registrada hoje" e "Último
-            contato: 05/09 10:25" são o mesmo evento, escrito duas vezes. Para
-            saber qual das três pedia alguma coisa era preciso ler as três.
-
-            Agora só o PRÓXIMO PASSO fica tingido, porque é o único que pede
-            ação — e quando não existe, ele é um botão que leva direto para
-            agendar. O histórico de contato vira uma linha quieta ao lado, com
-            os dois fatos fundidos num só. */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4">
-          {proxima ? (
-            <span
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-rotulo font-medium rounded-lg ${
-                proximaAtrasada
-                  ? "bg-risco-fraco text-risco"
-                  : "bg-acento-fraco text-acento"
-              }`}
+              ) : (
+                <span className="text-tinta-fraca">Sem contato</span>
+              )}
+            </LinhaLateral>
+            <LinhaLateral icone={Mail} href={linkDeEmail(negocio.contato?.email)} titulo="Escrever para este e-mail">
+              {negocio.contato?.email || <span className="text-tinta-fraca">Sem e-mail</span>}
+            </LinhaLateral>
+            <LinhaLateral
+              icone={MessageCircle}
+              href={linkDoWhatsapp(negocio.contato?.whatsapp || negocio.contato?.telefone)}
+              titulo="Abrir conversa no WhatsApp"
+              externo
             >
-              {proximaAtrasada ? <AlertTriangle className="h-3 w-3" /> : <CalendarClock className="h-3 w-3" />}
-              {proximaAtrasada ? "Atrasado" : "Próximo passo"}: {formatarDataHora(proxima.data_agendada)} ({descreverPrazo(proxima.data_agendada)})
-            </span>
-          ) : (
-            <button
-              onClick={() => setAba("cadencia")}
-              className="foco inline-flex items-center gap-1.5 px-2.5 py-1 text-rotulo font-medium rounded-lg bg-alerta-fraco text-alerta transition-colors duration-150 ease-out hover:bg-alerta-fraco hover:text-tinta"
-            >
-              <Clock className="h-3 w-3" aria-hidden /> Sem próximo passo — agendar
-            </button>
-          )}
-
-          <span aria-hidden className="hidden h-4 w-px bg-fio sm:block" />
-
-          <span
-            className={`flex items-center gap-1.5 text-rotulo ${
-              comAtividadeHoje ? "text-ok" : dias === null || dias >= 7 ? "text-alerta" : "text-tinta-suave"
-            }`}
-          >
-            <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span className={comAtividadeHoje || dias === null || dias >= 7 ? "text-tinta-suave" : undefined}>
-              {comAtividadeHoje
-                ? "Atividade registrada hoje"
-                : dias === null
-                  ? "Nenhuma atividade registrada"
-                  : `${dias} ${dias === 1 ? "dia" : "dias"} sem contato`}
-              {negocio.ultima_atividade_em && !comAtividadeHoje
-                ? ` · último em ${formatarDataHora(negocio.ultima_atividade_em)}`
-                : ""}
-            </span>
-          </span>
-        </div>
-
-        {erro && (
-          <p className="text-rotulo font-medium text-risco bg-risco-fraco rounded-lg px-3 py-2 mt-3">{erro}</p>
-        )}
-
-        {/* Estes dois eram DUAS CAIXAS TINGIDAS com um `<select>` sem borda e
-            fundo transparente dentro. Duas coisas erradas, e as duas o próprio
-            `DESIGN.md` já nomeia:
-
-            1. "Sem `<select>` sem borda que grava no `change` — era a troca de
-               etapa acidental mais fácil do app." Item 6 do "O que não fazer".
-               Mover um negócio de etapa é a ação mais consequente desta tela e
-               ela não parecia um controle: parecia um cartão de métrica com o
-               texto dentro.
-            2. `Campo` + `Selecao` existem exatamente para isto, e trazem
-               borda, `foco`, e o `<label for>` ligado por `useId()`. O rótulo
-               solto num `<p>` não estava ligado a nada — clicar nele não
-               abria o campo, e um leitor de tela anunciava o select sem nome.
-
-            Sem caixa tingida também: o cabeçalho já é um cartão, e um bloco
-            recuado dentro dele para segurar dois campos era moldura sobre
-            moldura. */}
-        <div className="grid sm:grid-cols-2 gap-3 mt-4">
-          <Campo rotulo="Etapa">
-            {(p) => (
-              <Selecao
-                {...p}
-                value={negocio.etapa_id || ""}
-                onChange={(e) => mudarEtapa(e.target.value)}
-              >
-                {etapasParaEscolher(etapas, negocio.etapa_id).map((et) => (
-                  <option key={et.id} value={et.id}>{et.nome}</option>
-                ))}
-              </Selecao>
+              {negocio.contato?.whatsapp || negocio.contato?.telefone || (
+                <span className="text-tinta-fraca">Sem WhatsApp</span>
+              )}
+            </LinhaLateral>
+            {negocio.contato?.telefone && negocio.contato.telefone !== negocio.contato?.whatsapp && (
+              <LinhaLateral icone={Phone} href={linkDeTelefone(negocio.contato.telefone)} titulo="Ligar">
+                {negocio.contato.telefone}
+              </LinhaLateral>
             )}
-          </Campo>
-          <Campo rotulo="Responsável">
-            {(p) => (
-              <Selecao
-                {...p}
-                value={negocio.responsavel_id || ""}
-                onChange={(e) => {
-                  const resp = responsaveis.find((v) => v.id === e.target.value) || null;
-                  atualizarNegocio({ responsavel_id: e.target.value || null, responsavel: resp });
-                }}
-              >
-                <option value="">Sem dono (pool)</option>
-                {responsaveis.map((v) => (
-                  <option key={v.id} value={v.id}>{v.nome}</option>
-                ))}
-              </Selecao>
-            )}
-          </Campo>
-          {/* Etapa de nutrição: o lead está parado esperando uma data. Sem a
-              data ele fica parado para sempre — é por isso que o campo avisa
-              quando está vazio, em vez de só existir. */}
-          {negocio.etapa?.funcao === "nutricao" && (
-            <div className="sm:col-span-2 bg-info-fraco rounded-xl p-3">
-              <label
-                htmlFor={idRetomada}
-                className="text-rotulo font-medium uppercase text-info"
-              >
-                Voltar a procurar em
-              </label>
-              <input
-                id={idRetomada}
-                type="date"
-                value={negocio.retomar_em ? negocio.retomar_em.slice(0, 10) : ""}
-                onChange={(e) =>
-                  atualizarNegocio({
-                    retomar_em: e.target.value ? new Date(`${e.target.value}T09:00`).toISOString() : null,
-                  })
+          </SecaoLateral>
+
+          <SecaoLateral titulo="Acompanhamento">
+            <LinhaLateral rotulo="Etapa">
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ background: negocio.etapa?.cor || "var(--cor-acento)" }}
+                  aria-hidden
+                />
+                {negocio.etapa?.nome || "—"}
+              </span>
+            </LinhaLateral>
+            <LinhaLateral rotulo="Sem atividade">
+              <span
+                className={
+                  comAtividadeHoje ? "text-ok" : dias === null || dias >= 7 ? "font-medium text-alerta" : undefined
                 }
-                className="foco mt-1 w-full max-w-xs px-3 py-2 text-corpo font-medium rounded-xl bg-superficie border border-info/40"
-              />
-              <p className="mt-1.5 text-rotulo text-info">
-                {negocio.retomar_em
-                  ? `O lead volta sozinho para o início do funil em ${formatarDataHora(negocio.retomar_em)}.`
-                  : "Sem data, este lead fica parado aqui para sempre — ninguém vai ser lembrado dele."}
-              </p>
+              >
+                {comAtividadeHoje
+                  ? "atividade hoje"
+                  : dias === null
+                    ? "nenhuma registrada"
+                    : `${dias} ${dias === 1 ? "dia" : "dias"}`}
+              </span>
+            </LinhaLateral>
+            <LinhaLateral rotulo="Próximo passo">
+              {proxima ? (
+                <button
+                  type="button"
+                  onClick={() => setAba("cadencia")}
+                  className={`foco truncate text-left hover:underline ${proximaAtrasada ? "font-medium text-risco" : "text-acento"}`}
+                  title={proxima.titulo || undefined}
+                >
+                  {proximaAtrasada ? "Atrasado: " : ""}
+                  {formatarDataHora(proxima.data_agendada)} ({descreverPrazo(proxima.data_agendada)})
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAba("cadencia")}
+                  className="foco font-medium text-alerta hover:underline"
+                >
+                  Agendar
+                </button>
+              )}
+            </LinhaLateral>
+            {negocio.ultima_atividade_em && (
+              <LinhaLateral rotulo="Último contato">{formatarDataHora(negocio.ultima_atividade_em)}</LinhaLateral>
+            )}
+            <div className="pt-2">
+              <Campo rotulo="Responsável">
+                {(p) => (
+                  <Selecao
+                    {...p}
+                    value={negocio.responsavel_id || ""}
+                    onChange={(e) => {
+                      const resp = responsaveis.find((v) => v.id === e.target.value) || null;
+                      atualizarNegocio({ responsavel_id: e.target.value || null, responsavel: resp });
+                    }}
+                  >
+                    <option value="">Sem dono (pool)</option>
+                    {responsaveis.map((v) => (
+                      <option key={v.id} value={v.id}>
+                        {v.nome}
+                      </option>
+                    ))}
+                  </Selecao>
+                )}
+              </Campo>
             </div>
-          )}
+            {/* Nutricao: sem data o lead fica parado para sempre — por isso o
+                campo avisa quando esta vazio. */}
+            {emNutricao && (
+              <div className="mt-3 rounded-xl bg-info-fraco p-3">
+                <label htmlFor={idRetomada} className="text-rotulo font-medium text-info">
+                  Voltar a procurar em
+                </label>
+                <input
+                  id={idRetomada}
+                  type="date"
+                  value={negocio.retomar_em ? negocio.retomar_em.slice(0, 10) : ""}
+                  onChange={(e) =>
+                    atualizarNegocio({
+                      retomar_em: e.target.value ? new Date(`${e.target.value}T09:00`).toISOString() : null,
+                    })
+                  }
+                  className="foco mt-1 w-full rounded-xl border border-info/40 bg-superficie px-3 py-2 text-corpo font-medium"
+                />
+              </div>
+            )}
+          </SecaoLateral>
 
-          {/* A caixa "Valor da proposta" saiu daqui: virou o número de 28px lá
-              em cima. Repetir o mesmo valor duas vezes na mesma tela é o tipo
-              de redundância que fez o cabeçalho ficar denso. */}
-        </div>
-      </div>
+          <SecaoLateral titulo="Empresa">
+            <LinhaLateral rotulo="CNPJ">
+              {negocio.contato?.cnpj || <span className="font-medium text-alerta">Falta CNPJ</span>}
+            </LinhaLateral>
+            <LinhaLateral rotulo="Cidade">
+              {[negocio.contato?.cidade, negocio.contato?.estado].filter(Boolean).join(" / ") || "—"}
+            </LinhaLateral>
+            <LinhaLateral rotulo="Origem">{negocio.contato?.origem || "—"}</LinhaLateral>
+            <LinhaLateral rotulo="Criado em">{formatarDataHora(negocio.criado_em)}</LinhaLateral>
+            <button
+              type="button"
+              onClick={() => setAba("geral")}
+              className="foco mt-2 inline-flex items-center gap-1.5 rounded-lg py-1 text-rotulo font-semibold text-acento hover:underline"
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden /> Editar dados
+            </button>
+          </SecaoLateral>
+        </aside>
 
-      <Abas
-        abas={ABAS.map((t) =>
-          t.chave === "cadencia"
-            ? { ...t, alerta: proximaAtrasada }
-            : t.chave === "email" && (negocio.respostas_nao_lidas ?? 0) > 0
-              ? { ...t, contagem: negocio.respostas_nao_lidas ?? 0 }
-              : t,
-        )}
-        valor={aba}
-        aoTrocar={setAba}
-        idBase={idDasAbas}
-      />
+        {/* ---------- area de trabalho: abas */}
+        <section className="flex min-w-0 flex-col lg:min-h-0">
+          <div className="border-b border-fio bg-superficie px-4 sm:px-5">
+            <Abas
+              variante="sublinhado"
+              abas={ABAS.map((t) =>
+                t.chave === "cadencia"
+                  ? { ...t, alerta: proximaAtrasada }
+                  : t.chave === "email" && naoLidas > 0
+                    ? { ...t, contagem: naoLidas }
+                    : t,
+              )}
+              valor={aba}
+              aoTrocar={setAba}
+              idBase={idDasAbas}
+            />
+          </div>
+
+          <div className="flex-1 space-y-5 p-4 sm:p-5 lg:overflow-y-auto">
+            {erro && (
+              <p className="rounded-lg bg-risco-fraco px-3 py-2 text-rotulo font-medium text-risco">{erro}</p>
+            )}
+            {/* As faixas do Softeum: o que aconteceu e pede atencao fica no topo
+                da area de trabalho, com o botao que resolve ao lado. */}
+            {naoLidas > 0 && aba !== "email" && (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl bg-ok-fraco px-4 py-2.5 text-corpo text-ok">
+                <Mail className="h-4 w-4 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <strong>{negocio.contato?.nome || "O cliente"} respondeu</strong>
+                  {negocio.ultima_resposta_em ? ` (${formatarDataHora(negocio.ultima_resposta_em)})` : ""}
+                </span>
+                <Botao tamanho="sm" onClick={() => setAba("email")}>
+                  Ver e-mail
+                </Botao>
+              </div>
+            )}
+            {emNutricao && (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl bg-info-fraco px-4 py-2.5 text-corpo text-info">
+                <RotateCcw className="h-4 w-4 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  {negocio.retomar_em ? (
+                    <>
+                      Retomar contato em <strong>{formatarDataHora(negocio.retomar_em)}</strong>. Nessa data o lead
+                      volta sozinho para o início do funil.
+                    </>
+                  ) : (
+                    "Sem data de retomada: este lead fica parado aqui até alguém lembrar dele."
+                  )}
+                </span>
+              </div>
+            )}
 
       {aba === "geral" && (
         <VisaoGeralTab
@@ -823,6 +867,10 @@ export function NegocioDetailClient({
           <RegistroDeResposta negocio={negocio} />
         </div>
       )}
+
+          </div>
+        </section>
+      </div>
 
       {entrega && (
         <Modal
@@ -1013,36 +1061,55 @@ export function NegocioDetailClient({
   );
 }
 
+/** Uma secao do painel lateral (Contato, Acompanhamento, Empresa). */
+function SecaoLateral({ titulo, children }: { titulo: string; children: React.ReactNode }) {
+  return (
+    <section className="border-t border-fio py-3.5">
+      <h2 className="mb-2 text-rotulo font-semibold text-tinta-suave">{titulo}</h2>
+      <div className="space-y-0.5">{children}</div>
+    </section>
+  );
+}
+
 /**
- * Um dado do contato que se pode clicar.
- *
- * Devolve `null` quando não há link possível — e isso é deliberado: um chip
- * apagado que não faz nada seria pior do que a ausência dele, porque ensina a
- * pessoa a clicar num lugar que não responde.
+ * Uma linha do painel lateral: icone OU rotulo, e o valor. Com `href`, a
+ * linha inteira vira o link (escrever, chamar no WhatsApp, ligar) — o dado
+ * do contato e uma acao, nao texto para copiar.
  */
-function ContatoAcao({
-  href,
+function LinhaLateral({
   icone: Icone,
   rotulo,
+  href,
   titulo,
   externo = false,
+  children,
 }: {
-  href: string | null;
-  icone: typeof Mail;
-  rotulo: string;
-  titulo: string;
+  icone?: typeof Mail;
+  rotulo?: string;
+  href?: string | null;
+  titulo?: string;
   externo?: boolean;
+  children: React.ReactNode;
 }) {
-  if (!href || !rotulo) return null;
-  return (
-    <a
-      href={href}
-      title={titulo}
-      {...(externo ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-      className="foco inline-flex max-w-full items-center gap-1.5 rounded-lg border border-fio bg-recuo px-2.5 py-1.5 text-rotulo text-tinta transition-colors duration-150 ease-out hover:border-fio-forte hover:text-acento pointer-coarse:min-h-11"
-    >
-      <Icone className="h-3.5 w-3.5 shrink-0 text-tinta-suave" aria-hidden />
-      <span className="truncate">{rotulo}</span>
-    </a>
+  const conteudo = (
+    <>
+      {Icone ? <Icone className="h-4 w-4 shrink-0 text-tinta-fraca" aria-hidden /> : null}
+      {rotulo ? <span className="w-28 shrink-0 text-rotulo text-tinta-suave">{rotulo}</span> : null}
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+    </>
   );
+  const classe = "flex min-w-0 items-center gap-2.5 py-1 text-corpo text-tinta";
+  if (href) {
+    return (
+      <a
+        href={href}
+        title={titulo}
+        {...(externo ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+        className={`foco ${classe} rounded-lg hover:text-acento`}
+      >
+        {conteudo}
+      </a>
+    );
+  }
+  return <div className={classe}>{conteudo}</div>;
 }

@@ -31,6 +31,7 @@ export function Abas<C extends string>({
   aoTrocar,
   idBase,
   className = "",
+  variante = "pilula",
 }: {
   abas: readonly Aba<C>[];
   valor: C;
@@ -38,6 +39,12 @@ export function Abas<C extends string>({
   /** Liga cada aba ao seu painel. Use o mesmo valor no `PainelDaAba`. */
   idBase: string;
   className?: string;
+  /**
+   * `pilula`: o grupo recuado de sempre. `sublinhado`: a barra de abas da ficha
+   * do negocio, no estilo do Softeum CRM — rotulo com fio de 2px embaixo da
+   * aba ativa, colada no fio da barra.
+   */
+  variante?: "pilula" | "sublinhado";
 }) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -61,7 +68,9 @@ export function Abas<C extends string>({
       role="tablist"
       onKeyDown={aoTeclar}
       className={[
-        "flex items-center gap-1 p-1 rounded-xl bg-recuo w-fit max-w-full overflow-x-auto",
+        variante === "sublinhado"
+          ? "flex items-center gap-1 max-w-full overflow-x-auto"
+          : "flex items-center gap-1 p-1 rounded-xl bg-recuo w-fit max-w-full overflow-x-auto",
         className,
       ].join(" ")}
     >
@@ -81,20 +90,34 @@ export function Abas<C extends string>({
             // Roving tabindex: um Tab entra no grupo, as setas andam dentro.
             tabIndex={ativa ? 0 : -1}
             onClick={() => aoTrocar(a.chave)}
-            className={[
-              "foco inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5",
-              "text-rotulo transition-[background-color,color] duration-150 ease-out",
-              ativa
-                ? "bg-superficie text-tinta font-semibold shadow-cartao"
-                : "text-tinta-suave font-medium hover:text-tinta",
-            ].join(" ")}
+            className={
+              variante === "sublinhado"
+                ? [
+                    "foco -mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-3",
+                    "text-corpo font-semibold transition-[border-color,color] duration-150 ease-out",
+                    ativa
+                      ? "border-acento text-acento"
+                      : "border-transparent text-tinta-suave hover:text-tinta",
+                  ].join(" ")
+                : [
+                    "foco inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5",
+                    "text-rotulo transition-[background-color,color] duration-150 ease-out",
+                    ativa
+                      ? "bg-superficie text-tinta font-semibold shadow-cartao"
+                      : "text-tinta-suave font-medium hover:text-tinta",
+                  ].join(" ")
+            }
           >
             {a.icone ? <a.icone className="h-3.5 w-3.5 shrink-0" aria-hidden /> : null}
             {a.rotulo}
             {a.contagem !== undefined ? (
-              <span className={ativa ? "text-tinta-fraca tabular" : "text-tinta-fraca tabular"}>
-                {a.contagem}
-              </span>
+              variante === "sublinhado" ? (
+                <span className="rounded-md bg-acento-fraco px-1.5 text-rotulo font-semibold text-acento tabular">
+                  {a.contagem}
+                </span>
+              ) : (
+                <span className="text-tinta-fraca tabular">{a.contagem}</span>
+              )
             ) : null}
             {a.alerta ? (
               <span
