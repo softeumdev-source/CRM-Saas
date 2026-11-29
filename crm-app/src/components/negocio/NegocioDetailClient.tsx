@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { ArrowRightLeft, CalendarPlus, ChevronRight, Mail, MessageCircle, Pencil, Phone, RotateCcw, Trophy, User, X, XCircle } from "lucide-react";
+import { ArrowRightLeft, CalendarClock, CalendarPlus, ChevronRight, FileSignature, FileText, Mail, MessageCircle, Pencil, Phone, RotateCcw, Send, Trophy, User, X, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useSincronizacao } from "@/lib/supabase/realtime";
@@ -47,20 +47,15 @@ import {
 import { MoverDeFunil } from "@/components/negocio/MoverDeFunil";
 import { AgendarReuniao } from "@/components/agenda/AgendarReuniao";
 
+// A ordem e os nomes do Softeum CRM: a ficha abre no e-mail, que e onde o
+// trabalho com o cliente acontece; os dados cadastrais ficam por ultimo.
+// As CHAVES nao mudaram, entao todo link `?tab=` antigo continua valendo.
 const ABAS: readonly ItemDeAba<Aba>[] = [
-  { chave: "geral", rotulo: "Visão Geral" },
-  // "Atividades", e não mais "Cadência": esta aba é a agenda do lead — próximo
-  // passo, histórico, o no-show. A CADÊNCIA (inscrever, aprovar, mandar) ficava
-  // empilhada aqui embaixo dela, e ativar exigia rolar a página inteira. Saiu.
-  { chave: "cadencia", rotulo: "Atividades" },
-  { chave: "proposta", rotulo: "Proposta & Assinatura" },
-  { chave: "email", rotulo: "E-mail" },
-  // Era "WhatsApp", uma aba de canal, de quando o envio saía pela API da Meta.
-  // Sem a API o WhatsApp deixou de ser um canal com vida própria: ele é um
-  // TOQUE da sequência, que a pessoa manda pelo Web. Então o lugar dele é
-  // dentro dela — e o botão de ativar a cadência ganha o topo da aba, que é o
-  // que faltava.
-  { chave: "sequencia", rotulo: "Cadência" },
+  { chave: "email", rotulo: "E-mail e proposta", icone: Mail },
+  { chave: "cadencia", rotulo: "Reuniões e atividades", icone: CalendarClock },
+  { chave: "proposta", rotulo: "Propostas e assinaturas", icone: FileSignature },
+  { chave: "sequencia", rotulo: "Cadência", icone: Send },
+  { chave: "geral", rotulo: "Dados do cliente", icone: User },
 ];
 
 /** Para onde este negócio pode ser entregue (SDR → vendedor). */
@@ -80,7 +75,7 @@ export function NegocioDetailClient({
   propostasIniciais,
   usuarioAtual,
   vendedor,
-  abaInicial = "geral",
+  abaInicial = "email",
 }: {
   negocioInicial: NegocioComRelacoes;
   pipeline: Pipeline | null;
@@ -438,6 +433,7 @@ export function NegocioDetailClient({
   const etapaAberta = resultadoDaEtapa(negocio.etapa) === null && negocio.etapa?.funcao !== "nutricao";
   const naoLidas = negocio.respostas_nao_lidas ?? 0;
   const emNutricao = negocio.etapa?.funcao === "nutricao";
+  const etapaDeNutricao = etapas.find((e) => e.funcao === "nutricao");
 
   /**
    * O clique numa seta da barra de etapas.
@@ -462,7 +458,11 @@ export function NegocioDetailClient({
     // caminho, a barra de etapas em setas, o painel lateral com quem e o
     // cliente e como anda o negocio, e as abas de trabalho a direita.
     // No desktop cada coluna rola sozinha; abaixo de `lg` a pagina rola inteira.
-    <div className="flex flex-1 flex-col lg:min-h-0">
+    // Abre POR CIMA de tudo, como o overlay do Softeum CRM: cobre o menu, deixa
+    // so a moldura marinho de 8px em volta e entra subindo. Fechar (X ou Esc)
+    // volta ao funil. Os dialogos (z-50) continuam acima dela.
+    <div className="fixed inset-0 z-40 bg-moldura lg:p-2">
+    <div className="surge flex h-full flex-col overflow-y-auto bg-fundo lg:overflow-hidden lg:rounded-2xl">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-fio bg-superficie px-4 py-3 sm:px-5">
         <Link
           href={voltarPara}
@@ -488,6 +488,13 @@ export function NegocioDetailClient({
           <Botao variante="primario" tamanho="sm" icone={CalendarPlus} onClick={() => setAgendando(true)}>
             Agendar reunião
           </Botao>
+          {/* "Retomar depois" do Softeum: leva o lead para a etapa de nutricao,
+              onde o painel lateral pede a data em que ele volta. */}
+          {etapaDeNutricao && !emNutricao && (
+            <Botao tamanho="sm" icone={RotateCcw} onClick={() => void mudarEtapa(etapaDeNutricao.id)}>
+              Retomar depois
+            </Botao>
+          )}
           {outroFunil && (
             <MoverDeFunil
               negocio={negocio}
@@ -660,13 +667,14 @@ export function NegocioDetailClient({
 
           <SecaoLateral titulo="Acompanhamento">
             <LinhaLateral rotulo="Etapa">
-              <span className="inline-flex items-center gap-1.5">
-                <span
-                  className="h-2 w-2 shrink-0 rounded-full"
-                  style={{ background: negocio.etapa?.cor || "var(--cor-acento)" }}
-                  aria-hidden
-                />
-                {negocio.etapa?.nome || "—"}
+              <span
+                className="inline-flex max-w-full items-center rounded-md px-2 py-0.5 text-rotulo font-semibold"
+                style={{
+                  background: `color-mix(in srgb, ${negocio.etapa?.cor || "var(--cor-acento)"} 14%, transparent)`,
+                  color: negocio.etapa?.cor || "var(--cor-acento)",
+                }}
+              >
+                <span className="truncate">{negocio.etapa?.nome || "—"}</span>
               </span>
             </LinhaLateral>
             <LinhaLateral rotulo="Sem atividade">
@@ -848,7 +856,47 @@ export function NegocioDetailClient({
       {aba === "proposta" && (
         <PropostaTab negocio={negocio} planos={planos} propostasIniciais={propostas} usuarioAtual={usuarioAtual} />
       )}
-      {aba === "email" && <EmailTab negocio={negocio} />}
+      {aba === "email" && (
+        <EmailTab
+          negocio={negocio}
+          acoesRapidas={
+            <section className="overflow-hidden rounded-2xl border border-fio bg-superficie shadow-cartao">
+              <h3 className="border-b border-fio px-4 py-3 text-corpo font-semibold text-tinta">Ações rápidas</h3>
+              <div className="flex flex-col gap-0.5 p-1.5">
+                <AcaoRapida
+                  icone={FileText}
+                  tom="bg-alerta-fraco text-alerta"
+                  titulo="Gerar proposta comercial"
+                  apoio="Escolha o plano, ajuste valores e gere o PDF"
+                  onClick={() => setAba("proposta")}
+                />
+                <AcaoRapida
+                  icone={CalendarPlus}
+                  tom="bg-info-fraco text-info"
+                  titulo="Agendar reunião"
+                  apoio="Convite com Google Meet para o cliente"
+                  onClick={() => setAgendando(true)}
+                />
+                <AcaoRapida
+                  icone={FileSignature}
+                  tom="bg-acento-fraco text-acento"
+                  titulo="Enviar para assinatura"
+                  apoio="Proposta com assinatura eletrônica"
+                  onClick={() => setAba("proposta")}
+                />
+                <AcaoRapida
+                  icone={MessageCircle}
+                  tom="bg-ok-fraco text-ok"
+                  titulo="Conversar no WhatsApp"
+                  apoio={negocio.contato?.whatsapp || negocio.contato?.telefone || "Cadastre o número do cliente"}
+                  href={linkDoWhatsapp(negocio.contato?.whatsapp || negocio.contato?.telefone)}
+                  onClick={() => setAba("geral")}
+                />
+              </div>
+            </section>
+          }
+        />
+      )}
 
       {/* A CADÊNCIA, com o ativar em primeiro lugar.
           `MensagensTab` em cima porque é ela que responde "e agora?": inscrever
@@ -1058,6 +1106,7 @@ export function NegocioDetailClient({
         />
       )}
     </div>
+    </div>
   );
 }
 
@@ -1112,4 +1161,51 @@ function LinhaLateral({
     );
   }
   return <div className={classe}>{conteudo}</div>;
+}
+
+/**
+ * Um item de "Acoes rapidas" (aba E-mail e proposta), no desenho do Softeum:
+ * icone num quadrado tingido, titulo e uma linha de apoio. Com `href` abre o
+ * link (WhatsApp); sem link, executa `onClick`.
+ */
+function AcaoRapida({
+  icone: Icone,
+  tom,
+  titulo,
+  apoio,
+  href,
+  onClick,
+}: {
+  icone: typeof Mail;
+  tom: string;
+  titulo: string;
+  apoio: string;
+  href?: string | null;
+  onClick: () => void;
+}) {
+  const conteudo = (
+    <>
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${tom}`}>
+        <Icone className="h-4 w-4" aria-hidden />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-corpo font-semibold text-tinta">{titulo}</span>
+        <span className="block text-rotulo text-tinta-suave">{apoio}</span>
+      </span>
+    </>
+  );
+  const classe =
+    "foco flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors duration-150 ease-out hover:bg-recuo";
+  if (href) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className={classe}>
+        {conteudo}
+      </a>
+    );
+  }
+  return (
+    <button type="button" onClick={onClick} className={classe}>
+      {conteudo}
+    </button>
+  );
 }

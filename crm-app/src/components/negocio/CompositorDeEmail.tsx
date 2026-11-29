@@ -33,11 +33,26 @@ type ParteDaProposta = "comercial" | "tecnica";
 export function CompositorDeEmail({
   negocio,
   aoEnviado,
+  cartao = false,
+  assuntoDaConversa = null,
 }: {
   negocio: NegocioComRelacoes;
   aoEnviado: () => void;
+  /**
+   * O compositor CHEIO, no desenho do Softeum CRM: um cartao com Para,
+   * Assunto e a area de texto grande, e o "Enviar e-mail" no rodape. Sem
+   * isto, e a caixa de resposta embaixo da conversa aberta.
+   */
+  cartao?: boolean;
+  /**
+   * Assunto da conversa que ja existe com este negocio. Com ela, o e-mail
+   * sai DENTRO da conversa (o servidor responde a thread) e o campo Assunto
+   * so mostra qual e; sem ela, quem escreve escolhe o assunto.
+   */
+  assuntoDaConversa?: string | null;
 }) {
   const [rascunho, setRascunho] = useState("");
+  const [assunto, setAssunto] = useState("");
   const [anexos, setAnexos] = useState<Anexo[]>([]);
   const [subindo, setSubindo] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -140,6 +155,7 @@ export function CompositorDeEmail({
           texto: rascunho,
           chave: chave.current,
           anexoIds: anexos.map((a) => a.id),
+          ...(assunto.trim() ? { assunto: assunto.trim() } : {}),
           ...(proposta && partes.length > 0
             ? { propostaId: proposta.id, propostaPartes: partes }
             : {}),
@@ -154,6 +170,7 @@ export function CompositorDeEmail({
         return;
       }
       setRascunho("");
+      setAssunto("");
       setAnexos([]);
       setProposta(null);
       setPartes([]);
@@ -164,7 +181,7 @@ export function CompositorDeEmail({
     } finally {
       setEnviando(false);
     }
-  }, [negocio.id, rascunho, anexos, proposta, partes, aoEnviado]);
+  }, [negocio.id, rascunho, assunto, anexos, proposta, partes, aoEnviado]);
 
   if (!destino) {
     return (
@@ -177,6 +194,139 @@ export function CompositorDeEmail({
   }
 
   const nada = !rascunho.trim() || enviando || subindo;
+
+  if (cartao) {
+    const linha = "flex items-center gap-3 border-b border-fio px-5";
+    return (
+      <div className="overflow-hidden rounded-2xl border border-fio bg-superficie shadow-cartao">
+        <div className={linha}>
+          <span className="w-16 shrink-0 text-rotulo text-tinta-suave">Para</span>
+          <span className="truncate py-3 text-corpo text-tinta">
+            {destino}
+            {negocio.contato?.nome ? <span className="text-tinta-fraca"> · {negocio.contato.nome}</span> : null}
+          </span>
+        </div>
+        <label className={linha}>
+          <span className="w-16 shrink-0 text-rotulo text-tinta-suave">Assunto</span>
+          {assuntoDaConversa ? (
+            <span className="truncate py-3 text-corpo text-tinta" title="O e-mail continua a conversa que já existe">
+              Re: {assuntoDaConversa.replace(/^re:\s*/i, "")}
+            </span>
+          ) : (
+            <input
+              value={assunto}
+              onChange={(e) => {
+                setAssunto(e.target.value);
+                chave.current = null;
+              }}
+              placeholder={negocio.titulo || "Assunto do e-mail"}
+              disabled={enviando}
+              className="min-w-0 flex-1 bg-transparent py-3 text-corpo text-tinta outline-none placeholder:text-tinta-fraca"
+            />
+          )}
+        </label>
+        <textarea
+          value={rascunho}
+          onChange={(e) => {
+            setRascunho(e.target.value);
+            if (erro) setErro(null);
+            chave.current = null;
+          }}
+          rows={12}
+          placeholder={`Escreva para ${negocio.contato?.nome?.split(" ")[0] || "o cliente"}…`}
+          aria-label="Texto do e-mail"
+          disabled={enviando}
+          className="block w-full resize-y bg-transparent px-5 py-4 text-corpo leading-relaxed text-tinta outline-none placeholder:text-tinta-fraca"
+        />
+        {(anexos.length > 0 || partes.length > 0) && (
+          <ul className="flex flex-wrap gap-2 px-5 pb-3">
+            {anexos.map((a) => (
+              <li key={a.id}>
+                <Chip nome={a.nome} detalhe={tamanhoLegivel(a.tamanho)} aoRemover={() => void remover(a)} />
+              </li>
+            ))}
+            {partes.map((p) => (
+              <li key={p}>
+                <Chip
+                  nome={`proposta-${proposta?.numero ?? ""}-${p}.pdf`}
+                  detalhe="da proposta"
+                  aoRemover={() => setPartes((atual) => atual.filter((x) => x !== p))}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+        {erro && (
+          <div className="px-5 pb-3">
+            <Alerta tom="risco" icone={ShieldAlert} titulo="O e-mail não foi enviado">
+              {erro}
+            </Alerta>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-2 border-t border-fio px-5 py-3">
+          <Botao variante="primario" icone={Send} disabled={nada} carregando={enviando} onClick={enviar}>
+            {enviando ? "Enviando…" : "Enviar e-mail"}
+          </Botao>
+          <input
+            ref={entrada}
+            type="file"
+            multiple
+            className="hidden"
+            onChange={(e) => {
+              void escolherArquivos(e.target.files);
+              e.target.value = "";
+            }}
+          />
+          <Botao
+            variante="sutil"
+            icone={Paperclip}
+            carregando={subindo}
+            onClick={() => entrada.current?.click()}
+            disabled={anexos.length >= ANEXOS_POR_MENSAGEM || enviando}
+          >
+            Anexar
+          </Botao>
+          {propostas.length > 0 && (
+            <Botao
+              variante="sutil"
+              icone={FileText}
+              onClick={() => setEscolhendoProposta((v) => !v)}
+              aria-expanded={escolhendoProposta}
+              disabled={enviando}
+            >
+              Anexar proposta
+            </Botao>
+          )}
+          <BotaoSugerirHorarios desabilitado={enviando} aoSugerir={acrescentarAoRascunho} />
+        </div>
+        {escolhendoProposta && (
+          <ul className="mx-5 mb-3 flex flex-col gap-1 rounded-xl border border-fio bg-recuo p-2">
+            {propostas.map((p) => (
+              <li key={p.id}>
+                <button
+                  onClick={() => {
+                    setProposta(p);
+                    setPartes(
+                      [p.temComercial && "comercial", p.temTecnica && "tecnica"].filter(
+                        (x): x is ParteDaProposta => !!x,
+                      ),
+                    );
+                    setEscolhendoProposta(false);
+                  }}
+                  className="foco flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-rotulo text-tinta hover:bg-superficie"
+                >
+                  <span>Proposta {p.numero}</span>
+                  <Selo tom="neutro">
+                    {[p.temComercial && "comercial", p.temTecnica && "técnica"].filter(Boolean).join(" + ")}
+                  </Selo>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="border-t border-fio bg-superficie px-5 py-4">

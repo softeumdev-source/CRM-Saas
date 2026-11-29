@@ -9,7 +9,7 @@ import { agruparEmThreads, quandoAconteceu, separarCitacao, trecho, type Thread 
 import type { Mensagem } from "@/lib/cadencia";
 import type { NegocioComRelacoes } from "@/lib/types";
 import type { Tables } from "@/lib/supabase/types";
-import { Alerta, Botao, Ponto, Selo, Vazio } from "@/components/ui";
+import { Alerta, Botao, Modal, Ponto, Selo, Vazio } from "@/components/ui";
 import { ListaDeAnexos } from "@/components/negocio/ListaDeAnexos";
 import { CompositorDeEmail } from "@/components/negocio/CompositorDeEmail";
 
@@ -30,7 +30,18 @@ const POR_PAGINA = 50;
 
 type AnexoLinha = Tables<"anexos">;
 
-export function EmailTab({ negocio }: { negocio: NegocioComRelacoes }) {
+export function EmailTab({
+  negocio,
+  acoesRapidas,
+}: {
+  negocio: NegocioComRelacoes;
+  /**
+   * Com isto, a aba vira o "E-mail e proposta" do Softeum CRM: compositor
+   * cheio a esquerda; a direita, as acoes rapidas e a lista de e-mails
+   * trocados (clicar abre a conversa num dialogo).
+   */
+  acoesRapidas?: ReactNode;
+}) {
   const [mensagens, setMensagens] = useState<Mensagem[]>([]);
   const [anexos, setAnexos] = useState<AnexoLinha[]>([]);
   const [teto, setTeto] = useState(POR_PAGINA);
@@ -118,6 +129,22 @@ export function EmailTab({ negocio }: { negocio: NegocioComRelacoes }) {
   }, [anexos]);
 
   if (erro) return <Alerta tom="risco" titulo="Erro ao carregar">{erro}</Alerta>;
+
+  if (acoesRapidas) {
+    return (
+      <EmailEProposta
+        negocio={negocio}
+        threads={threads}
+        anexosPorMensagem={anexosPorMensagem}
+        carregando={carregando}
+        temMais={temMais}
+        carregandoMais={carregandoMais}
+        aoCarregarMais={carregarMais}
+        aoEnviado={carregar}
+        acoesRapidas={acoesRapidas}
+      />
+    );
+  }
 
   return (
     <VistaDeEmail
@@ -455,5 +482,111 @@ function MensagemDeEmail({
         </button>
       )}
     </article>
+  );
+}
+
+/** O layout "E-mail e proposta" do Softeum CRM. Ver `EmailTab`. */
+function EmailEProposta({
+  negocio,
+  threads,
+  anexosPorMensagem,
+  carregando,
+  temMais,
+  carregandoMais,
+  aoCarregarMais,
+  aoEnviado,
+  acoesRapidas,
+}: {
+  negocio: NegocioComRelacoes;
+  threads: Thread[];
+  anexosPorMensagem: Map<string, AnexoLinha[]>;
+  carregando: boolean;
+  temMais: boolean;
+  carregandoMais: boolean;
+  aoCarregarMais: () => void;
+  aoEnviado: () => void;
+  acoesRapidas: ReactNode;
+}) {
+  const [aberta, setAberta] = useState<Thread | null>(null);
+  const contato = negocio.contato?.nome || negocio.contato?.email || "o cliente";
+  // A conversa mais recente e a que o proximo e-mail continua (o servidor
+  // escolhe a mesma).
+  const assuntoDaConversa = threads[0]?.assunto ?? null;
+
+  return (
+    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="min-w-0">
+        <CompositorDeEmail negocio={negocio} aoEnviado={aoEnviado} cartao assuntoDaConversa={assuntoDaConversa} />
+      </div>
+
+      <div className="space-y-4">
+        {acoesRapidas}
+
+        <section className="overflow-hidden rounded-2xl border border-fio bg-superficie shadow-cartao">
+          <div className="flex items-baseline justify-between gap-2 border-b border-fio px-4 py-3">
+            <h3 className="text-corpo font-semibold text-tinta">E-mails trocados</h3>
+            <span className="text-rotulo text-tinta-fraca tabular">{threads.length}</span>
+          </div>
+          {carregando && threads.length === 0 ? (
+            <p role="status" className="flex items-center gap-2 px-4 py-3 text-rotulo text-tinta-suave">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Carregando…
+            </p>
+          ) : threads.length === 0 ? (
+            <p className="px-4 py-3 text-rotulo text-tinta-suave">Nenhum e-mail ainda.</p>
+          ) : (
+            <ul className="max-h-96 overflow-y-auto p-1.5">
+              {threads.map((t) => {
+                const ultima = t.mensagens[t.mensagens.length - 1];
+                const entrada = ultima?.direcao === "entrada";
+                return (
+                  <li key={t.id}>
+                    <button
+                      type="button"
+                      onClick={() => setAberta(t)}
+                      className={`foco block w-full rounded-xl px-2.5 py-2 text-left transition-colors duration-150 ease-out hover:bg-recuo ${
+                        entrada ? "bg-ok-fraco" : ""
+                      }`}
+                    >
+                      <span className="block truncate text-rotulo font-semibold text-tinta">
+                        {entrada ? "↙ " : "↗ "}
+                        {t.assunto || "(sem assunto)"}
+                      </span>
+                      <span className="block truncate text-rotulo text-tinta-suave">
+                        {t.mensagens.length} {t.mensagens.length === 1 ? "mensagem" : "mensagens"}
+                        {ultima ? ` · ${formatarDataHora(new Date(quandoAconteceu(ultima)).toISOString())}` : ""}
+                        {t.mensagens.some((m) => anexosPorMensagem.has(m.id)) ? " · com anexo" : ""}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+              {temMais && (
+                <li className="p-1.5">
+                  <Botao variante="secundario" tamanho="sm" className="w-full" carregando={carregandoMais} onClick={aoCarregarMais}>
+                    Carregar mais antigos
+                  </Botao>
+                </li>
+              )}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <Modal aberto={!!aberta} aoFechar={() => setAberta(null)} titulo={aberta?.assunto || "(sem assunto)"} largura="lg">
+        {aberta && (
+          <div>
+            {aberta.mensagens.map((m, i) => (
+              <MensagemDeEmail
+                key={m.id}
+                mensagem={m}
+                anexos={anexosPorMensagem.get(m.id) || []}
+                contato={contato}
+                abertaPorPadrao={i === aberta.mensagens.length - 1}
+              />
+            ))}
+          </div>
+        )}
+      </Modal>
+    </div>
   );
 }

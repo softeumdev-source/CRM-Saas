@@ -102,7 +102,7 @@ export default async function NegocioPage({
       propostasIniciais={(propostas as PropostaComRelacoes[] | null) || []}
       usuarioAtual={usuarioAtual!}
       vendedor={vendedor}
-      abaInicial={normalizarAba(tab) ?? "geral"}
+      abaInicial={normalizarAba(tab) ?? "email"}
     />
   );
 }
