@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { FileSignature, ChevronLeft, ChevronRight, Loader2, CheckCircle2 } from "lucide-react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import type { CampoAssinatura } from "./PdfFieldEditor";
+import type { CampoAssinatura } from "@/lib/types";
 import { mensagemDoErro } from "@/lib/erros";
 
 /**

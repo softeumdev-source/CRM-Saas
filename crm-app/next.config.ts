@@ -5,7 +5,6 @@ const nextConfig: NextConfig = {
   // em tempo de execucao; sem isto a Vercel nao os leva para a funcao.
   outputFileTracingIncludes: {
     "/api/documentos/*": ["./documentos/**/*"],
-    "/api/propostas/gerar": ["./documentos/**/*"],
   },
   turbopack: {
     resolveAlias: {

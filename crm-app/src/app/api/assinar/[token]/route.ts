@@ -7,8 +7,6 @@ import { escaparHtml } from "@/lib/gmail/corpo";
 import { enviarDoTenant } from "@/lib/gmail/enviarDoTenant";
 import { quemAssina } from "@/lib/gmail/caixa";
 import { emailDeAssinatura } from "@/lib/assinatura/email";
-import { renderPropostaComercialPdf } from "@/lib/pdf/PropostaComercial";
-import { montarDadosDaProposta } from "@/lib/pdf/montarDados";
 import { mensagemDoErro } from "@/lib/erros";
 import type { AssinaturaRegistrada, CampoAssinatura, EnvelopePublico } from "@/lib/types";
 
@@ -68,7 +66,6 @@ interface CertificadoInfo {
   titulo: string;
   assinantes: { nome: string; email: string; ip: string; data: string; tipo: string }[];
   numero: string;
-  emailFaturamento?: string;
 }
 
 async function gerarPdfComCertificado(
@@ -97,14 +94,6 @@ async function gerarPdfComCertificado(
     page.drawText(`- ${a.nome} (${a.email})`, { x: 55, y, size: 10, font: fontBold });
     y -= 15;
     page.drawText(`  Assinado em ${a.data} · IP ${a.ip} · assinatura ${a.tipo}`, { x: 55, y, size: 9, font, color: rgb(0.3, 0.3, 0.35) });
-    y -= 22;
-  }
-
-  if (info.emailFaturamento) {
-    y -= 10;
-    page.drawText("Email para faturamento:", { x: 50, y, size: 10, font: fontBold });
-    y -= 16;
-    page.drawText(info.emailFaturamento, { x: 55, y, size: 10, font, color: rgb(0.15, 0.38, 0.92) });
     y -= 22;
   }
 
@@ -168,7 +157,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
   try {
     const { token } = await context.params;
     const body = await request.json();
-    const { tipo, dados, email_faturamento } = body;
+    const { tipo, dados } = body;
 
     if (!tipo || !dados) {
       return NextResponse.json({ error: "Assinatura vazia." }, { status: 400 });
@@ -184,7 +173,8 @@ export async function POST(request: Request, context: { params: Promise<{ token:
       p_dados: dados,
       p_ip: ip,
       p_user_agent: userAgent,
-      p_email_faturamento: email_faturamento || null,
+      // O e-mail de faturamento saiu da assinatura; o parâmetro fica nulo.
+      p_email_faturamento: undefined,
     });
 
     if (error) {
@@ -208,7 +198,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
 
         const { data: todosSig } = await admin
           .from("signatarios")
-          .select("nome, email, ip_assinatura, assinado_em, assinatura_tipo, assinatura_dados, ordem, email_faturamento")
+          .select("nome, email, ip_assinatura, assinado_em, assinatura_tipo, assinatura_dados, ordem")
           .eq("envelope_id", signatariosData?.envelope_id || "");
 
         const assinantes = (todosSig || []).map((s) => ({
@@ -225,18 +215,6 @@ export async function POST(request: Request, context: { params: Promise<{ token:
         const ehContrato = (info?.proposta as { documento?: string } | undefined)?.documento === "contrato";
         const titulo = info?.negocio?.titulo || "";
 
-        // E-mails de faturamento preenchidos pelos signatários, SEM duplicar:
-        // se 3 pessoas da empresa assinam e digitam o mesmo e-mail, ele aparece
-        // uma vez só (dedup sem diferenciar maiúsculas/minúsculas).
-        const emailsFatMap = new Map<string, string>();
-        for (const s of todosSig || []) {
-          const e = (s.email_faturamento || "").trim();
-          if (e) emailsFatMap.set(e.toLowerCase(), e);
-        }
-        const eAtual = (email_faturamento || "").trim();
-        if (eAtual) emailsFatMap.set(eAtual.toLowerCase(), eAtual);
-        const emailFat = [...emailsFatMap.values()].join(", ");
-
         // Os dois PDFs de origem, baixados com SERVICE ROLE.
         //
         // Eram dois `fetch` na URL pública do bucket. O bucket fechou — aquela
@@ -250,44 +228,8 @@ export async function POST(request: Request, context: { params: Promise<{ token:
         ]);
 
         if (comercialResp.data && (ehContrato || tecnicaResp.data)) {
-          // Regera o comercial com o(s) e-mail(s) de faturamento preenchido(s),
-          // renderizando nativamente (react-pdf) em vez de "carimbar" texto no
-          // PDF pronto — o que dependia do encoding e falhava silenciosamente.
-          // Layout idêntico ao original → posições de assinatura preservadas.
-          // Em qualquer falha, cai no PDF original já enviado.
           let comercialBuf: ArrayBuffer | Uint8Array = await comercialResp.data.arrayBuffer();
           let tecnicaBuf: ArrayBuffer | Uint8Array | null = tecnicaResp.data ? await tecnicaResp.data.arrayBuffer() : null;
-
-          // Sempre regenera o comercial para assinatura (mesmo sem e-mail de
-          // faturamento): é assim que a NOTA DE VALIDADE sai do documento assinado
-          // (montarDados usa validadeDias=0). Como a nota fica fora do fluxo, o
-          // layout é idêntico ao original e as posições de assinatura se mantêm.
-          // Em qualquer falha, cai no PDF original já enviado.
-          if (!ehContrato) {
-            try {
-              const { data: envRow } = await admin
-                .from("envelopes")
-                .select("proposta_id")
-                .eq("id", signatariosData?.envelope_id || "")
-                .single();
-              const { data: prop } = await admin
-                .from("propostas")
-                .select("*")
-                .eq("id", envRow?.proposta_id || "")
-                .single();
-              const [{ data: pl }, { data: neg }] = await Promise.all([
-                admin.from("planos").select("nome, franquia_pedidos").eq("id", prop?.plano_id || "").single(),
-                admin.from("negocios").select("contato:contatos(nome, empresa, cnpj, email)").eq("id", prop?.negocio_id || "").single(),
-              ]);
-              const contato = neg?.contato;
-              if (prop && pl && contato) {
-                const dados = montarDadosDaProposta(prop, pl, contato, { emailFaturamento: emailFat });
-                comercialBuf = await renderPropostaComercialPdf(dados);
-              }
-            } catch (e) {
-              console.error("Falha ao regerar comercial com email de faturamento; usando o original", e);
-            }
-          }
 
           if (camposAssinatura.length > 0 && todosSig) {
             for (const sig of todosSig) {
@@ -308,7 +250,6 @@ export async function POST(request: Request, context: { params: Promise<{ token:
             titulo,
             assinantes,
             numero: ehContrato ? `${numero} (Contrato)` : `${numero} (Comercial)`,
-            emailFaturamento: emailFat || undefined,
           });
           const tecnicaAssinado = tecnicaBuf
             ? await gerarPdfComCertificado(tecnicaBuf, {

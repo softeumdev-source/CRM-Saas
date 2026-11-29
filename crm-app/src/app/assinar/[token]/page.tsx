@@ -3,7 +3,7 @@
 import { use, useEffect, useState } from "react";
 import { SignaturePad } from "@/components/SignaturePad";
 import { PdfSignViewer } from "@/components/PdfSignViewer";
-import type { CampoAssinatura } from "@/components/PdfFieldEditor";
+import type { CampoAssinatura } from "@/lib/types";
 import type { DocumentosAssinados, EnvelopePublico } from "@/lib/types";
 import { mensagemDoErro } from "@/lib/erros";
 import { Modal, Segmentado } from "@/components/ui";
@@ -168,11 +168,7 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
       />
 
       {modoAssinatura === "digitada" ? (
-        // Era o UNICO campo do painel sem nome acessivel: sem id, sem label,
-        // sem aria-label e sem placeholder. Os dois campos logo abaixo
-        // (`assinar-email-faturamento` e `assinar-aceite`) ja seguem este
-        // padrao — label com `htmlFor`, input com o `id` correspondente — e
-        // este passa a seguir tambem, em vez de inventar outro jeito.
+        // Label com `htmlFor` e input com o `id` correspondente, como o aceite.
         <div>
           <label htmlFor="assinar-nome-digitado" className="flex items-center gap-2 text-rotulo font-medium text-tinta-suave mb-1">
             <FileSignature className="h-3.5 w-3.5 text-acento" />
