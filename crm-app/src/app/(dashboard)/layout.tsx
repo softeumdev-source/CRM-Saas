@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { Navbar } from "@/components/Navbar";
+import { createAdminClient, temServiceRole } from "@/lib/supabase/admin";
+import { caixasDeSaida } from "@/lib/gmail/caixa";
+import { buscarCotaDeEmail } from "@/lib/board";
 
 export default async function DashboardLayout({
   children,
@@ -46,13 +49,28 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
+  // O rodapé do menu, como no Softeum CRM: a caixa de e-mail do time está
+  // conectada? O robô de prospecção está ligado? A caixa é lida com o cliente
+  // de servico porque a conexao Google de OUTRA pessoa (a dona da caixa) não é
+  // visível ao vendedor pela RLS — e ele também precisa saber se o e-mail sai.
+  const [caixas, cota] = await Promise.all([
+    usuario.tenant_id && temServiceRole()
+      ? caixasDeSaida(createAdminClient(), [usuario.tenant_id]).catch(() => null)
+      : Promise.resolve(null),
+    buscarCotaDeEmail(supabase).catch(() => null),
+  ]);
+  const estado = {
+    emailConectado: caixas ? caixas.has(usuario.tenant_id!) : null,
+    roboLigado: cota ? !cota.pausado : null,
+  };
+
   return (
     // A MOLDURA do Softeum CRM: o menu vive no marinho e a area de trabalho e
     // um painel arredondado por cima dele, com 8px de moldura em volta. No
     // celular (abaixo de `lg`) o menu vira uma faixa no topo e o painel ocupa
     // a tela inteira — 232px de menu num telefone nao deixariam board nenhum.
     <div className="h-screen overflow-hidden bg-moldura text-tinta flex flex-col lg:flex-row font-sans">
-      <Navbar usuario={usuario} />
+      <Navbar usuario={usuario} estado={estado} />
       <main className="flex-1 min-h-0 min-w-0 flex flex-col overflow-y-auto bg-fundo lg:my-2 lg:mr-2 lg:rounded-2xl">
         {children}
       </main>

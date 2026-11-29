@@ -29,7 +29,10 @@ import {
 
 type UsuarioComTenant = Usuario & { tenant: { nome: string; cor_primaria: string | null } | null };
 
-export function Navbar({ usuario }: { usuario: UsuarioComTenant }) {
+/** `null` = não deu para saber (sem chave de serviço, consulta falhou): não mostra. */
+type EstadoDoSistema = { emailConectado: boolean | null; roboLigado: boolean | null };
+
+export function Navbar({ usuario, estado }: { usuario: UsuarioComTenant; estado?: EstadoDoSistema }) {
   const pathname = usePathname();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
@@ -75,6 +78,28 @@ export function Navbar({ usuario }: { usuario: UsuarioComTenant }) {
     carregarAoMontar: true,
   });
 
+  // Os números do menu, como no Softeum CRM: propostas em aberto e contratos
+  // esperando assinatura. Só contagem (`head: true`): o menu está em toda tela.
+  const [contagens, setContagens] = useState({ propostas: 0, assinaturas: 0 });
+  const carregarContagens = useCallback(async () => {
+    const supabase = createClient();
+    const [{ count: propostas }, { count: assinaturas }] = await Promise.all([
+      supabase
+        .from("propostas")
+        .select("id", { count: "exact", head: true })
+        .eq("documento", "proposta")
+        .in("status", ["rascunho", "enviada"]),
+      supabase.from("envelopes").select("id", { count: "exact", head: true }).in("status", ["enviado", "aguardando"]),
+    ]);
+    setContagens({ propostas: propostas ?? 0, assinaturas: assinaturas ?? 0 });
+  }, []);
+  useSincronizacao(carregarContagens, {
+    canal: "menu-contagens",
+    tabelas: [{ tabela: "propostas" }, { tabela: "envelopes" }],
+    intervaloMs: 60_000,
+    carregarAoMontar: true,
+  });
+
   const marcarLidas = async () => {
     setShowNotifs((v) => !v);
     if (naoLidas === 0) return;
@@ -106,7 +131,7 @@ export function Navbar({ usuario }: { usuario: UsuarioComTenant }) {
   };
 
   // A ordem do Softeum CRM: Funil de vendas, Agenda, Prospecção.
-  const links: { href: string; label: string; icon: typeof Kanban; contador?: number }[] = [
+  const links: { href: string; label: string; icon: typeof Kanban; contador?: number; neutro?: boolean; grupo?: boolean }[] = [
     { href: "/inicio", label: "Início", icon: Home },
     { href: "/", label: "Funil de vendas", icon: Kanban },
     { href: "/agenda", label: "Agenda", icon: CalendarClock },
@@ -137,13 +162,13 @@ export function Navbar({ usuario }: { usuario: UsuarioComTenant }) {
     });
   }
   links.push(
-    { href: "/propostas", label: "Propostas", icon: FileText },
-    { href: "/assinaturas", label: "Assinaturas", icon: FileSignature },
+    { href: "/propostas", label: "Propostas", icon: FileText, contador: contagens.propostas, neutro: true, grupo: true },
+    { href: "/assinaturas", label: "Assinaturas", icon: FileSignature, contador: contagens.assinaturas, neutro: true },
     { href: "/emails", label: "E-mails", icon: Mail },
     { href: "/lista", label: "Lista de Leads", icon: ListFilter },
   );
   if (usuario.role === "admin") {
-    links.push({ href: "/admin", label: "Configurações", icon: Settings });
+    links.push({ href: "/admin", label: "Configurações", icon: Settings, grupo: true });
   }
 
   const ativo = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
@@ -232,7 +257,7 @@ export function Navbar({ usuario }: { usuario: UsuarioComTenant }) {
                 key={l.href}
                 href={l.href}
                 aria-current={on ? "page" : undefined}
-                className={`foco flex items-center gap-3 rounded-lg px-3 py-2.5 text-corpo font-medium transition-[background-color,color] duration-150 ease-out ${
+                className={`foco ${l.grupo ? "mt-3" : ""} flex items-center gap-3 rounded-lg px-3 py-2.5 text-corpo font-medium transition-[background-color,color] duration-150 ease-out ${
                   on ? "bg-acento-solido text-white" : "text-moldura-tinta hover:bg-moldura-realce hover:text-white"
                 }`}
               >
@@ -241,7 +266,7 @@ export function Navbar({ usuario }: { usuario: UsuarioComTenant }) {
                 {l.contador ? (
                   <span
                     className={`ml-auto h-5 min-w-5 px-1.5 rounded-full text-rotulo font-semibold flex items-center justify-center tabular ${
-                      on ? "bg-white/20 text-white" : "bg-risco-solido text-risco-tinta"
+                      on ? "bg-white/20 text-white" : l.neutro ? "bg-moldura-realce text-white" : "bg-risco-solido text-risco-tinta"
                     }`}
                   >
                     {l.contador}
@@ -274,6 +299,38 @@ export function Navbar({ usuario }: { usuario: UsuarioComTenant }) {
 
         <div className="mt-auto px-3 pb-4 pt-4 space-y-3">
           <BotaoDoTema />
+          {estado && (estado.emailConectado !== null || estado.roboLigado !== null) && (
+            <div className="space-y-1 px-3 text-rotulo text-moldura-fraca">
+              {estado.emailConectado !== null &&
+                (() => {
+                  const conteudo = (
+                    <>
+                      <span
+                        className={`h-2 w-2 rounded-full ${estado.emailConectado ? "bg-ok-solido" : "bg-risco-solido"}`}
+                        aria-hidden
+                      />
+                      E-mail {estado.emailConectado ? "conectado" : "não configurado"}
+                    </>
+                  );
+                  return usuario.role === "admin" ? (
+                    <Link href="/admin?tab=integracoes" className="foco flex items-center gap-2 rounded hover:text-white">
+                      {conteudo}
+                    </Link>
+                  ) : (
+                    <p className="flex items-center gap-2">{conteudo}</p>
+                  );
+                })()}
+              {estado.roboLigado !== null && (
+                <Link href="/sdr" className="foco flex items-center gap-2 rounded hover:text-white">
+                  <span
+                    className={`h-2 w-2 rounded-full ${estado.roboLigado ? "bg-ok-solido" : "bg-moldura-fraca"}`}
+                    aria-hidden
+                  />
+                  Robô {estado.roboLigado ? "ligado" : "desligado"}
+                </Link>
+              )}
+            </div>
+          )}
           <div className="flex items-center gap-2.5 rounded-lg px-2 py-2">
             <div className="h-8 w-8 shrink-0 rounded-full bg-acento-solido text-white flex items-center justify-center text-rotulo font-semibold">
               {iniciais(usuario.nome)}
