@@ -690,9 +690,10 @@ export function PropostaTab({
 
       <div className="bg-superficie rounded-2xl border border-fio shadow-cartao overflow-hidden">
         <div className="p-5 border-b border-fio">
-          <h3 className="font-medium text-corpo text-tinta">Propostas geradas ({propostas.length})</h3>
+          <h3 className="font-medium text-corpo text-tinta">Propostas e contratos ({propostas.length})</h3>
           <p className="text-rotulo text-tinta-suave mt-0.5">
-            Cada proposta gera dois arquivos do mesmo documento: a Comercial e a Técnica.
+            As propostas (Comercial e Técnica) vão por e-mail. Só o contrato vai para assinatura eletrônica —
+            gere-o em Ações rápidas › Enviar para assinatura.
           </p>
         </div>
         {propostas.length === 0 ? (
@@ -701,21 +702,32 @@ export function PropostaTab({
           <div className="divide-y divide-fio">
             {propostas.map((p) => {
               const envelope = p.envelopes?.[0];
+              const ehContrato = p.documento === "contrato";
               return (
                 <div key={p.id} className="p-5 space-y-3">
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <div>
                       <p className="font-medium text-corpo text-tinta">
-                        Proposta {p.numero} v{p.versao} — {p.plano?.nome}
+                        {ehContrato ? `Contrato ${p.numero}` : `Proposta ${p.numero} v${p.versao} — ${p.plano?.nome ?? ""}`}
                       </p>
+                      {ehContrato ? (
+                        <p className="text-rotulo text-tinta-suave">
+                          Contrato de Licenciamento Softeum Flow
+                          {(() => {
+                            const c = (p.campos_documento || {}) as Record<string, unknown>;
+                            return c.mensalidade_valor ? ` · R$ ${String(c.mensalidade_valor)}/mês` : "";
+                          })()}
+                        </p>
+                      ) : (
                       <p className="text-rotulo text-tinta-suave">
                         {formatarMoeda((p.valor_plataforma || 0) + (p.valor_uso || 0))}/mês
                         {(p.valor_setup_plataforma || 0) + (p.valor_setup_erp || 0) + (p.valor_setup_catalogo || 0) > 0 && ` + ${formatarMoeda((p.valor_setup_plataforma || 0) + (p.valor_setup_erp || 0) + (p.valor_setup_catalogo || 0))} setup`}
                         {" "}· aviso prévio {p.aviso_previo_dias} dias
                       </p>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
-                      {propostaVencida(p) && (
+                      {!ehContrato && propostaVencida(p) && (
                         // O `title` vai no embrulho porque o <Selo> nao repassa
                         // atributo solto — e a conta dos dias NAO pode sumir da
                         // tela. `inline-flex` para o embrulho nao esticar a linha.
@@ -733,7 +745,7 @@ export function PropostaTab({
                     <span className="text-rotulo font-medium uppercase tracking-wider text-tinta-fraca">Arquivos:</span>
                     {p.pdf_comercial_path && (
                       <button onClick={() => baixarPdf(p.pdf_comercial_path)} className="foco text-rotulo flex items-center gap-1 text-tinta-suave hover:text-acento font-medium">
-                        <Eye className="h-3 w-3" /> Comercial
+                        <Eye className="h-3 w-3" /> {ehContrato ? "Contrato" : "Comercial"}
                       </button>
                     )}
                     {p.pdf_tecnica_path && (
@@ -743,7 +755,7 @@ export function PropostaTab({
                     )}
                     {p.pdf_assinado_comercial_path && (
                       <button onClick={() => baixarAssinado(p.pdf_assinado_comercial_path)} className="foco text-rotulo flex items-center gap-1 text-ok hover:text-ok font-medium">
-                        <Download className="h-3 w-3" /> Assinado (comercial)
+                        <Download className="h-3 w-3" /> {ehContrato ? "Contrato assinado" : "Assinado (comercial)"}
                       </button>
                     )}
                     {p.pdf_assinado_tecnica_path && (
@@ -753,12 +765,15 @@ export function PropostaTab({
                     )}
                     {p.status === "rascunho" && editandoEnvioId !== p.id && (
                       <>
-                        <button
-                          onClick={() => abrirEnvio(p.id)}
-                          className="foco flex items-center gap-1.5 px-3 py-1.5 text-rotulo font-medium text-acento-tinta bg-acento-solido hover:bg-acento-solido-hover rounded-lg"
-                        >
-                          <Send className="h-3.5 w-3.5" /> Enviar para assinatura
-                        </button>
+                        {/* So o CONTRATO vai para assinatura; a proposta vai por e-mail. */}
+                        {ehContrato && (
+                          <button
+                            onClick={() => abrirEnvio(p.id)}
+                            className="foco flex items-center gap-1.5 px-3 py-1.5 text-rotulo font-medium text-acento-tinta bg-acento-solido hover:bg-acento-solido-hover rounded-lg"
+                          >
+                            <Send className="h-3.5 w-3.5" /> Enviar para assinatura
+                          </button>
+                        )}
                         <button
                           onClick={() => setExcluindoProposta(p)}
                           className="foco flex items-center gap-1 px-2 py-1.5 text-rotulo font-medium text-tinta-fraca hover:text-risco"

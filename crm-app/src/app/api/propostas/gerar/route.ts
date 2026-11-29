@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { renderPropostaComercialPdf } from "@/lib/pdf/PropostaComercial";
-import { renderPropostaTecnicaPdf } from "@/lib/pdf/PropostaTecnica";
-import type { DadosProposta } from "@/lib/pdf/dados";
+import { gerarDocumento } from "@/lib/documentos/gerar";
+import type { Valores } from "@/lib/documentos/campos";
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -114,7 +113,6 @@ export async function POST(request: Request) {
   if (!tenantId) {
     return NextResponse.json({ error: "Negócio sem tenant associado." }, { status: 500 });
   }
-  const { data: tenant } = await supabase.from("tenants").select("*").eq("id", tenantId).single();
 
   const valorSetupPlano = Number(plano.valor_setup_plataforma) + Number(plano.valor_setup_erp) + Number(plano.valor_setup_catalogo);
   const valorSetupTotal = valorSetup != null ? Number(valorSetup) : valorSetupPlano;
@@ -162,51 +160,40 @@ export async function POST(request: Request) {
 
   const numero = proposta.numero;
 
-  const dados: DadosProposta = {
-    clienteRazaoSocial: negocio.contato.empresa || negocio.contato.nome,
-    clienteCnpj: negocio.contato.cnpj,
-    numeroProposta: numero,
-    versao: proposta.versao,
-    cidade: "Joinville - SC",
-    data: new Date().toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" }),
-    planoNome: plano.nome,
-    tetoPedidos: plano.franquia_pedidos,
-    valorSetupPlataforma: valorSetupTotal,
-    valorSetupErp: 0,
-    valorSetupCatalogo: 0,
-    valorSetupTotal,
-    valorPlataforma: valorPlataformaFinal,
-    valorUso: valorUsoFinal,
-    qtdCaixasEmail: qtdEmail,
-    valorModuloEmail: valorModEmail,
-    qtdNumerosWhatsapp: qtdWhats,
-    valorModuloWhatsapp: valorModWhats,
-    valorMensalTotal,
-    valorExcedentePedido: Number(plano.valor_excedente_pedido),
-    emailMonitorado1: negocio.contato.email || undefined,
-    prazoContratoMeses: Number(prazoContratoMeses ?? 12),
-    diasAviso: Number(avisoPrevioDias ?? 180),
-    vencimentoSetup: "15 dias após emissão",
-    formaPagamento: formaPagamento || "Pix ou Boleto",
-    condicaoSetup: "100% no aceite da proposta",
-    vencimentoMensal: "todo dia 10",
-    indiceReajuste: "IPCA",
-    validadeDias: 30,
-    sla: "99% de disponibilidade mensal",
-    softeumAssinante: "Softeum Tecnologia",
-    softeumAssinanteEmail: "contato@softeum.com.br",
-    softeumAssinante2: "Softeum Tecnologia",
-    softeumCnpj: tenant?.slug === "softeum" ? "00.000.000/0001-00" : "00.000.000/0001-00",
-    clienteAssinante: negocio.contato.nome,
-    linkSuporte: process.env.NEXT_PUBLIC_SUPPORT_URL || "https://www.softeum.com.br/suporte",
-    linkArquitetura: "https://api.softeum.com.br/arquitetura",
-    linkDocumentacaoApi: "https://api.softeum.com.br/docs",
+  // Os PDFs saem dos MODELOS do Softeum Flow (documentos/modelos), os mesmos
+  // das Acoes rapidas da ficha. Os valores desta tela (plano, mensalidade,
+  // setup, prazo) preenchem os campos do modelo; o resto ajusta-se la.
+  const brl = (n: number) => n.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const hoje = new Date();
+  const validade = new Date(hoje.getTime() + 30 * 86_400_000);
+  const empresa = negocio.contato.empresa || negocio.contato.nome;
+  const camposComercial: Valores = {
+    cliente: empresa,
+    proposta_numero: numero,
+    data: hoje.toLocaleDateString("pt-BR"),
+    validade_capa: validade.toLocaleDateString("pt-BR"),
+    modulo_email: true,
+    modulo_whatsapp: qtdWhats > 0,
+    vendedor_ia: false,
+    erp_cliente: "",
+    setup_valor: `R$ ${brl(valorSetupTotal)}`,
+    setup_pagamento: "À vista",
+    pedidos_incluidos: Number(plano.franquia_pedidos || 0).toLocaleString("pt-BR"),
+    mensalidade_valor: `R$ ${brl(valorMensalTotal)}`,
+    excedente_valor: `R$ ${brl(Number(plano.valor_excedente_pedido || 0))}`,
+    vendedor_ia_valor: "Não contratado",
+    validade: validade.toLocaleDateString("pt-BR"),
+    primeira_mensalidade: "",
+    forma_pagamento: formaPagamento || "Boleto, PIX ou transferência",
+    duracao_contrato: `${Number(prazoContratoMeses ?? 12)} meses`,
+    observacoes: "",
   };
-
-  const [comercialBuffer, tecnicaBuffer] = await Promise.all([
-    renderPropostaComercialPdf(dados),
-    renderPropostaTecnicaPdf(dados),
+  const [comercialDoc, tecnicaDoc] = await Promise.all([
+    gerarDocumento("comercial", camposComercial, empresa),
+    gerarDocumento("tecnica", { empresa }, empresa),
   ]);
+  const comercialBuffer = comercialDoc.conteudo;
+  const tecnicaBuffer = tecnicaDoc.conteudo;
 
   // Caminho por id da proposta: dois documentos nunca disputam o mesmo arquivo.
   const basePath = `${tenantId}/${negocioId}/${proposta.id}`;
@@ -235,7 +222,7 @@ export async function POST(request: Request) {
 
   const { data: propostaFinal, error: erroPaths } = await supabase
     .from("propostas")
-    .update({ pdf_comercial_path: comercialPath, pdf_tecnica_path: tecnicaPath })
+    .update({ pdf_comercial_path: comercialPath, pdf_tecnica_path: tecnicaPath, campos_documento: camposComercial })
     .eq("id", proposta.id)
     .select()
     .single();

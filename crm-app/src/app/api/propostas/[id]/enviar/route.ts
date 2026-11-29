@@ -6,8 +6,6 @@ import { emailDeAssinatura } from "@/lib/assinatura/email";
 import { escaparHtml } from "@/lib/gmail/corpo";
 import { enviarDoTenant } from "@/lib/gmail/enviarDoTenant";
 import { quemAssina } from "@/lib/gmail/caixa";
-import { renderPropostaComercialPdf } from "@/lib/pdf/PropostaComercial";
-import { montarDadosDaProposta } from "@/lib/pdf/montarDados";
 import type { CampoAssinatura } from "@/components/PdfFieldEditor";
 
 interface SignatarioEntrada {
@@ -40,7 +38,15 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (proposta.status !== "rascunho") {
     return NextResponse.json({ error: "Esta proposta já foi enviada para assinatura. Gere uma nova versão para reenviar." }, { status: 422 });
   }
-  if (!proposta.pdf_comercial_path || !proposta.pdf_tecnica_path) {
+  const ehContrato = proposta.documento === "contrato";
+  if (!ehContrato) {
+    // A proposta vai por e-mail; quem vai para assinatura e o contrato.
+    return NextResponse.json(
+      { error: "Só o contrato vai para assinatura. Gere o contrato em Ações rápidas › Enviar para assinatura." },
+      { status: 422 },
+    );
+  }
+  if (!proposta.pdf_comercial_path) {
     return NextResponse.json({ error: "Gere os PDFs da proposta antes de enviar." }, { status: 422 });
   }
 
@@ -104,35 +110,15 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   }
 
   const admin = createAdminClient();
-  const [comercialFile, tecnicaFile] = await Promise.all([
-    admin.storage.from("documentos").download(proposta.pdf_comercial_path),
-    admin.storage.from("documentos").download(proposta.pdf_tecnica_path),
-  ]);
-
-  if (comercialFile.error || tecnicaFile.error || !comercialFile.data || !tecnicaFile.data) {
-    return NextResponse.json({ error: "Falha ao carregar os PDFs gerados." }, { status: 500 });
+  // O contrato e um arquivo so, publicado no lugar do "comercial" do circuito
+  // de assinatura (pagina publica, carimbo e certificado ja sabem lidar).
+  const { data: contratoArquivo, error: erroArquivo } = await admin.storage
+    .from("documentos")
+    .download(proposta.pdf_comercial_path);
+  if (erroArquivo || !contratoArquivo) {
+    return NextResponse.json({ error: "Falha ao carregar o PDF do contrato." }, { status: 500 });
   }
-
-  const comercialBuffer = await comercialFile.data.arrayBuffer();
-  const tecnicaBuffer = await tecnicaFile.data.arrayBuffer();
-
-  // O documento que vai para ASSINATURA não leva a nota de validade (a validade de
-  // 30 dias é da proposta ENVIADA para aceite, não do contrato que será assinado).
-  // Regenera o comercial com validadeDias=0 (definido em montarDadosDaProposta).
-  // Como a nota fica fora do fluxo, o layout é idêntico ao gerado e as posições dos
-  // campos de assinatura permanecem válidas. Em falha, cai no PDF original.
-  let comercialParaAssinar: ArrayBuffer | Uint8Array = comercialBuffer;
-  try {
-    const { data: plano } = proposta.plano_id
-      ? await admin.from("planos").select("nome, franquia_pedidos").eq("id", proposta.plano_id).single()
-      : { data: null };
-    if (plano && contato) {
-      const dados = montarDadosDaProposta(proposta, plano, contato);
-      comercialParaAssinar = await renderPropostaComercialPdf(dados);
-    }
-  } catch (e) {
-    console.error("Falha ao regerar comercial sem validade para assinatura; usando o original", e);
-  }
+  const contratoParaAssinar = new Uint8Array(await contratoArquivo.arrayBuffer());
 
   const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
   // Quem assina o corpo tem que ser quem assina o cabecalho — e o cabecalho
@@ -161,23 +147,14 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
   for (const sig of naFila) {
     const token = sig.token;
-    const [upComercial, upTecnica] = await Promise.all([
-      admin.storage.from("assinatura-publica").upload(`${token}/comercial.pdf`, comercialParaAssinar, {
-        contentType: "application/pdf",
-        upsert: true,
-      }),
-      admin.storage.from("assinatura-publica").upload(`${token}/tecnica.pdf`, tecnicaBuffer, {
-        contentType: "application/pdf",
-        upsert: true,
-      }),
-    ]);
-    if (upComercial.error || upTecnica.error) {
-      console.error("Falha ao publicar PDFs para assinatura", upComercial.error, upTecnica.error);
-      return NextResponse.json({ error: "Falha ao publicar os PDFs para assinatura." }, { status: 500 });
+    const { error: erroPublicar } = await admin.storage
+      .from("assinatura-publica")
+      .upload(`${token}/comercial.pdf`, contratoParaAssinar, { contentType: "application/pdf", upsert: true });
+    if (erroPublicar) {
+      console.error("Falha ao publicar o contrato para assinatura", erroPublicar);
+      return NextResponse.json({ error: "Falha ao publicar o contrato para assinatura." }, { status: 500 });
     }
 
-    // Quem não é o primeiro da fila teve os PDFs publicados e fica esperando:
-    // sem e-mail agora, sem link na mão de ninguém.
     if (sig.id !== primeiroDaFila) continue;
 
     // O corpo saiu daqui para `lib/assinatura/email.ts` quando o reenvio
@@ -185,13 +162,14 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     // cópias do HTML divergiriam no primeiro ajuste de texto.
     const resultado = await enviarDoTenant(admin, usuarioAtual?.tenant_id, {
       para: sig.email,
-      assunto: `Proposta Softeum ${proposta.numero} - assinatura eletronica`,
+      assunto: `Contrato Softeum ${proposta.numero} - assinatura eletronica`,
       html: emailDeAssinatura({
         nome: sig.nome,
         numero: proposta.numero,
         empresa: negocio?.contato?.empresa || negocio?.contato?.nome || "sua empresa",
         link: `${origin}/assinar/${token}`,
         assinatura,
+        documento: "contrato",
       }),
     });
     // PARA ONDE O LINK FOI, e quando. É a primeira pergunta de qualquer
@@ -246,11 +224,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   for (const email of copias) {
     await enviarDoTenant(admin, usuarioAtual?.tenant_id, {
       para: email,
-      assunto: `Cópia: Proposta Softeum ${proposta.numero}`,
+      assunto: `Cópia: Contrato Softeum ${proposta.numero}`,
       html: emailBase(`
-        <h2 style="margin-top:0;">Cópia da proposta enviada para assinatura</h2>
-        <p>Você está recebendo uma cópia da proposta ${escaparHtml(proposta.numero)}, enviada para assinatura${nomesQueAssinam ? ` de ${nomesQueAssinam}` : ""}.</p>
-        <p style="color:#64748b; font-size:13px;">O link de assinatura vai só para quem assina. Para ver os documentos, peça a quem enviou a proposta.</p>
+        <h2 style="margin-top:0;">Cópia do contrato enviado para assinatura</h2>
+        <p>Você está recebendo uma cópia do contrato ${escaparHtml(proposta.numero)}, enviado para assinatura${nomesQueAssinam ? ` de ${nomesQueAssinam}` : ""}.</p>
+        <p style="color:#64748b; font-size:13px;">O link de assinatura vai só para quem assina. Para ver o documento, peça a quem enviou o contrato.</p>
       `, { assinatura }),
     });
   }
@@ -260,8 +238,8 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     negocio_id: proposta.negocio_id,
     usuario_id: user.id,
     tipo: "proposta",
-    titulo: `Proposta ${proposta.numero} enviada para assinatura`,
-    descricao: `Enviada para ${signatariosFinal.map((s) => s.email).join(", ")}.`,
+    titulo: `Contrato ${proposta.numero} enviado para assinatura`,
+    descricao: `Enviado para ${signatariosFinal.map((s) => s.email).join(", ")}.`,
   });
   if (proposta.negocio_id) {
     await supabase.from("negocios").update({ ultima_atividade_em: new Date().toISOString() }).eq("id", proposta.negocio_id);

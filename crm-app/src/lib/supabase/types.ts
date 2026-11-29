@@ -1308,8 +1308,10 @@ export type Database = {
       }
       propostas: {
         Row: {
+          campos_documento: Json | null
           aviso_previo_dias: number
           criado_em: string | null
+          documento: string
           enviada_em: string | null
           forma_pagamento: string | null
           gerado_por: string | null
@@ -1339,8 +1341,10 @@ export type Database = {
           versao: number
         }
         Insert: {
+          campos_documento?: Json | null
           aviso_previo_dias?: number
           criado_em?: string | null
+          documento?: string
           enviada_em?: string | null
           forma_pagamento?: string | null
           gerado_por?: string | null
@@ -1370,8 +1374,10 @@ export type Database = {
           versao?: number
         }
         Update: {
+          campos_documento?: Json | null
           aviso_previo_dias?: number
           criado_em?: string | null
+          documento?: string
           enviada_em?: string | null
           forma_pagamento?: string | null
           gerado_por?: string | null

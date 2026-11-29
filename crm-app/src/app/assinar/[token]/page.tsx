@@ -226,6 +226,10 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
     </>
   );
 
+  // O que se assina: o contrato (fluxo atual) ou a proposta (envelopes antigos).
+  const ehContrato = dados.proposta.documento === "contrato";
+  const nomeDoDocumento = ehContrato ? "Contrato" : "Proposta Comercial";
+
   return (
     <div className="min-h-screen bg-recuo">
       {/* Era `bg-superficie text-white`: no tema claro a superficie E branca,
@@ -235,7 +239,9 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
         <FileSignature className="h-5 w-5 text-acento" />
         <div>
           <p className="font-semibold text-corpo text-tinta">SOFTEUM · Assinatura Eletrônica</p>
-          <p className="text-rotulo text-tinta-fraca">Proposta {dados.proposta.numero} · v{dados.proposta.versao}</p>
+          <p className="text-rotulo text-tinta-fraca">
+            {ehContrato ? `Contrato ${dados.proposta.numero}` : `Proposta ${dados.proposta.numero} · v${dados.proposta.versao}`}
+          </p>
         </div>
       </header>
 
@@ -257,8 +263,9 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
                     rel="noreferrer"
                     className="inline-flex items-center gap-2 px-5 py-2.5 text-corpo font-semibold text-acento-tinta bg-acento-solido hover:bg-acento-solido-hover rounded-xl"
                   >
-                    <FileText className="h-4 w-4" /> Proposta Comercial
+                    <FileText className="h-4 w-4" /> {nomeDoDocumento}
                   </a>
+                  {docsAssinados.tecnica && (
                   <a
                     href={docsAssinados.tecnica}
                     target="_blank"
@@ -267,6 +274,7 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
                   >
                     <FileText className="h-4 w-4" /> Proposta Técnica
                   </a>
+                  )}
                 </div>
               </div>
             ) : (
@@ -286,13 +294,13 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
                   digito a digito antes de assinar. Cru, ele saia como
                   "12345678000199". */}
               <p className="text-rotulo text-tinta-suave">
-                {dados.negocio.titulo} · CNPJ {formatarCnpj(dados.contato.cnpj)} · Aviso prévio de{" "}
-                {dados.proposta.aviso_previo_dias} dias
+                {dados.negocio.titulo} · CNPJ {formatarCnpj(dados.contato.cnpj)}
+                {!ehContrato && <> · Aviso prévio de {dados.proposta.aviso_previo_dias} dias</>}
               </p>
 
               <div className="mt-4">
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-rotulo font-medium uppercase text-acento">Proposta Comercial — documento para assinatura</p>
+                  <p className="text-rotulo font-medium uppercase text-acento">{nomeDoDocumento} — documento para assinatura</p>
                   <a
                     href={comercialUrl}
                     target="_blank"
@@ -313,7 +321,7 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
                   />
                 ) : (
                   <div className="rounded-xl overflow-hidden border border-fio">
-                    <iframe src={comercialUrl} className="w-full h-125" title="Proposta Comercial" />
+                    <iframe src={comercialUrl} className="w-full h-125" title={nomeDoDocumento} />
                   </div>
                 )}
               </div>
@@ -322,11 +330,12 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
             <div className="bg-superficie rounded-2xl border border-fio shadow-cartao p-6 space-y-4">
               <h2 className="font-semibold text-corpo text-tinta flex items-center gap-2">
                 <FileSignature className="h-4 w-4 text-acento" />
-                Assinar Proposta Comercial como {dados.signatario.nome}
+                Assinar {ehContrato ? "o Contrato" : "a Proposta Comercial"} como {dados.signatario.nome}
               </h2>
               {painelAssinatura}
             </div>
 
+            {!ehContrato && (
             <div className="bg-superficie rounded-2xl border border-fio shadow-cartao overflow-hidden">
               <button
                 onClick={() => setTecnicaAberta(!tecnicaAberta)}
@@ -368,6 +377,7 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
                 </div>
               )}
             </div>
+            )}
           </>
         )}
       </main>

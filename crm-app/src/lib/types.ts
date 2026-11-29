@@ -90,6 +90,8 @@ export type EnvelopePublico = {
     valor_plataforma: number;
     valor_uso: number;
     valor_excedente_pedido: number;
+    /** 'contrato' quando o que se assina e o Contrato Softeum Flow. */
+    documento?: string;
   };
   negocio: { titulo: string };
   contato: { nome: string; empresa: string; cnpj: string; email: string };

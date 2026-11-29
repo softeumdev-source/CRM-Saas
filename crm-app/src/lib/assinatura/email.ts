@@ -31,10 +31,18 @@ export function emailDeAssinatura(p: {
   assinatura: string;
   /** Segundo envio do MESMO link: muda uma frase, não o documento. */
   reenvio?: boolean;
+  /** O que se assina: o contrato (padrao novo) ou a proposta (envelopes antigos). */
+  documento?: "contrato" | "proposta";
 }): string {
-  const titulo = p.reenvio
-    ? "Reenvio: proposta comercial pronta para assinatura"
-    : "Proposta comercial pronta para assinatura";
+  const contrato = p.documento === "contrato";
+  const oQue = contrato ? "o contrato" : "a proposta comercial e técnica";
+  const titulo = contrato
+    ? p.reenvio
+      ? "Reenvio: contrato pronto para assinatura"
+      : "Contrato pronto para assinatura"
+    : p.reenvio
+      ? "Reenvio: proposta comercial pronta para assinatura"
+      : "Proposta comercial pronta para assinatura";
 
   return emailBase(
     `
@@ -42,11 +50,11 @@ export function emailDeAssinatura(p: {
       <p>Olá ${escaparHtml(p.nome)},</p>
       <p>${
         p.reenvio
-          ? `Reenviamos o link de assinatura da proposta comercial e técnica (${escaparHtml(p.numero)}) para ${escaparHtml(p.empresa)}. É o mesmo documento — se você já tinha recebido, pode usar qualquer um dos dois e-mails.`
-          : `A Softeum preparou a proposta comercial e técnica (${escaparHtml(p.numero)}) para ${escaparHtml(p.empresa)}. Revise os documentos e assine eletronicamente pelo link abaixo.`
+          ? `Reenviamos o link de assinatura d${contrato ? "o contrato" : "a proposta comercial e técnica"} (${escaparHtml(p.numero)}) para ${escaparHtml(p.empresa)}. É o mesmo documento — se você já tinha recebido, pode usar qualquer um dos dois e-mails.`
+          : `A Softeum preparou ${oQue} (${escaparHtml(p.numero)}) para ${escaparHtml(p.empresa)}. Revise ${contrato ? "o documento" : "os documentos"} e assine eletronicamente pelo link abaixo.`
       }</p>
       <p style="text-align:center; margin: 28px 0;">
-        <a href="${p.link}" style="background:#4f46e5; color:#fff; padding:12px 24px; border-radius:12px; text-decoration:none; font-weight:700;">Revisar e assinar</a>
+        <a href="${p.link}" style="background:#2563eb; color:#fff; padding:12px 24px; border-radius:12px; text-decoration:none; font-weight:700;">Revisar e assinar</a>
       </p>
       <p style="font-size:12px; color:#64748b;">Se o botão não funcionar, copie e cole este link no navegador: ${p.link}</p>
     `,

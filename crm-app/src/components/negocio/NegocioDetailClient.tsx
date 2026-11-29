@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { ArrowRightLeft, CalendarClock, CalendarPlus, ChevronRight, FileSignature, FileText, Mail, MessageCircle, Pencil, Phone, RotateCcw, Send, Trophy, User, X, XCircle } from "lucide-react";
+import { ArrowRightLeft, CalendarClock, CalendarPlus, ChevronRight, FileSignature, FileText, Mail, MessageCircle, Pencil, Phone, Presentation, RotateCcw, ScrollText, Send, Trophy, User, X, XCircle } from "lucide-react";
+import { DocumentoModal } from "@/components/negocio/DocumentoModal";
+import type { TipoDocumento } from "@/lib/documentos/campos";
+import type { Anexo } from "@/lib/anexosUpload";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useSincronizacao } from "@/lib/supabase/realtime";
@@ -268,6 +271,10 @@ export function NegocioDetailClient({
   // reunião nenhuma, e dizer que houve uma era mentira registrada no
   // histórico do negócio.
   const [agendando, setAgendando] = useState(false);
+  // O documento aberto nas Acoes rapidas, e os ja gerados que entram como
+  // anexo no e-mail.
+  const [documentoAberto, setDocumentoAberto] = useState<{ tipo: TipoDocumento; assinatura?: boolean } | null>(null);
+  const [anexosGerados, setAnexosGerados] = useState<Anexo[]>([]);
   /** A reunião aberta para correção, ou nada. Ver `aoEditarReuniao`. */
   const [editandoReuniao, setEditandoReuniao] = useState<AtividadeComUsuario | null>(null);
   const [entregando, setEntregando] = useState(false);
@@ -859,16 +866,41 @@ export function NegocioDetailClient({
       {aba === "email" && (
         <EmailTab
           negocio={negocio}
+          anexosNovos={anexosGerados}
           acoesRapidas={
             <section className="overflow-hidden rounded-2xl border border-fio bg-superficie shadow-cartao">
               <h3 className="border-b border-fio px-4 py-3 text-corpo font-semibold text-tinta">Ações rápidas</h3>
               <div className="flex flex-col gap-0.5 p-1.5">
+                {/* Os documentos do Softeum Flow: cada um abre o formulario ja
+                    preenchido; gerado, vira anexo deste e-mail. So o contrato
+                    vai para assinatura. */}
                 <AcaoRapida
                   icone={FileText}
                   tom="bg-alerta-fraco text-alerta"
                   titulo="Gerar proposta comercial"
-                  apoio="Escolha o plano, ajuste valores e gere o PDF"
-                  onClick={() => setAba("proposta")}
+                  apoio="Módulos, valores e condições deste cliente"
+                  onClick={() => setDocumentoAberto({ tipo: "comercial" })}
+                />
+                <AcaoRapida
+                  icone={FileText}
+                  tom="bg-info-fraco text-info"
+                  titulo="Gerar proposta técnica"
+                  apoio="Softeum Pedidos, preparada para esta empresa"
+                  onClick={() => setDocumentoAberto({ tipo: "tecnica" })}
+                />
+                <AcaoRapida
+                  icone={Presentation}
+                  tom="bg-acento-fraco text-acento"
+                  titulo="Gerar apresentação"
+                  apoio="Apresentação do Softeum Flow para anexar"
+                  onClick={() => setDocumentoAberto({ tipo: "apresentacao" })}
+                />
+                <AcaoRapida
+                  icone={ScrollText}
+                  tom="bg-recuo text-tinta-suave"
+                  titulo="Gerar contrato"
+                  apoio="Contrato de licenciamento com os dados do cliente"
+                  onClick={() => setDocumentoAberto({ tipo: "contrato" })}
                 />
                 <AcaoRapida
                   icone={CalendarPlus}
@@ -881,8 +913,8 @@ export function NegocioDetailClient({
                   icone={FileSignature}
                   tom="bg-acento-fraco text-acento"
                   titulo="Enviar para assinatura"
-                  apoio="Proposta com assinatura eletrônica"
-                  onClick={() => setAba("proposta")}
+                  apoio="Contrato com assinatura eletrônica"
+                  onClick={() => setDocumentoAberto({ tipo: "contrato", assinatura: true })}
                 />
                 <AcaoRapida
                   icone={MessageCircle}
@@ -919,6 +951,27 @@ export function NegocioDetailClient({
           </div>
         </section>
       </div>
+
+      {documentoAberto && (
+        <DocumentoModal
+          tipo={documentoAberto.tipo}
+          assinatura={documentoAberto.assinatura}
+          negocio={negocio}
+          usuario={usuarioAtual}
+          planos={planos}
+          propostas={propostas}
+          aoFechar={() => setDocumentoAberto(null)}
+          aoAnexar={(anexo) => {
+            setAnexosGerados((atual) => [...atual, anexo]);
+            setAba("email");
+          }}
+          aoCriarContrato={() => {
+            setDocumentoAberto(null);
+            void recarregar();
+            setAba("proposta");
+          }}
+        />
+      )}
 
       {entrega && (
         <Modal

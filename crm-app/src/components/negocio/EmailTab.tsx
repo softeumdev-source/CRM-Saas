@@ -33,8 +33,11 @@ type AnexoLinha = Tables<"anexos">;
 export function EmailTab({
   negocio,
   acoesRapidas,
+  anexosNovos,
 }: {
   negocio: NegocioComRelacoes;
+  /** Documentos gerados nas Acoes rapidas, que entram como anexo do e-mail. */
+  anexosNovos?: Tables<"anexos">[];
   /**
    * Com isto, a aba vira o "E-mail e proposta" do Softeum CRM: compositor
    * cheio a esquerda; a direita, as acoes rapidas e a lista de e-mails
@@ -142,6 +145,7 @@ export function EmailTab({
         aoCarregarMais={carregarMais}
         aoEnviado={carregar}
         acoesRapidas={acoesRapidas}
+        anexosNovos={anexosNovos}
       />
     );
   }
@@ -503,8 +507,10 @@ function EmailEProposta({
   aoCarregarMais,
   aoEnviado,
   acoesRapidas,
+  anexosNovos,
 }: {
   negocio: NegocioComRelacoes;
+  anexosNovos?: Tables<"anexos">[];
   threads: Thread[];
   anexosPorMensagem: Map<string, AnexoLinha[]>;
   carregando: boolean;
@@ -562,6 +568,7 @@ function EmailEProposta({
           assuntoDaConversa={aberta?.assunto ?? null}
           threadExterno={threadExterno}
           novaConversa={!aberta}
+          anexosNovos={anexosNovos}
         />
       </div>
 

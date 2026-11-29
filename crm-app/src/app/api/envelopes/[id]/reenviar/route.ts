@@ -71,7 +71,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
   const { data: envelope } = await supabase
     .from("envelopes")
-    .select("id, status, proposta:propostas(numero, tenant_id, negocio:negocios(contato:contatos(nome, empresa)))")
+    .select("id, status, proposta:propostas(numero, tenant_id, documento, negocio:negocios(contato:contatos(nome, empresa)))")
     .eq("id", id)
     .maybeSingle();
 
@@ -89,7 +89,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
 
   const resultado = await enviarDoTenant(admin, proposta?.tenant_id, {
     para: sig.email,
-    assunto: `Proposta Softeum ${proposta?.numero ?? ""} - assinatura eletronica (reenvio)`,
+    assunto: `${proposta?.documento === "contrato" ? "Contrato" : "Proposta"} Softeum ${proposta?.numero ?? ""} - assinatura eletronica (reenvio)`,
     html: emailDeAssinatura({
       nome: sig.nome,
       numero: proposta?.numero ?? "",
@@ -97,6 +97,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       link: `${origin}/assinar/${sig.token}`,
       assinatura,
       reenvio: true,
+      documento: proposta?.documento === "contrato" ? "contrato" : "proposta",
     }),
   });
 

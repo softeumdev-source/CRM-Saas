@@ -37,6 +37,7 @@ export function CompositorDeEmail({
   assuntoDaConversa = null,
   threadExterno = null,
   novaConversa = false,
+  anexosNovos,
 }: {
   negocio: NegocioComRelacoes;
   aoEnviado: () => void;
@@ -56,6 +57,8 @@ export function CompositorDeEmail({
   threadExterno?: string | null;
   /** E-mail novo, em conversa nova: o Assunto e livre. */
   novaConversa?: boolean;
+  /** Documentos gerados nas Acoes rapidas, para entrar como anexo. */
+  anexosNovos?: Anexo[];
 }) {
   const [rascunho, setRascunho] = useState("");
   const [assunto, setAssunto] = useState("");
@@ -70,6 +73,14 @@ export function CompositorDeEmail({
   const [partes, setPartes] = useState<ParteDaProposta[]>([]);
 
   const entrada = useRef<HTMLInputElement>(null);
+
+  // Documento gerado nas Acoes rapidas entra como anexo deste e-mail, uma vez
+  // so por documento (pelo id), sem apagar o que a pessoa ja anexou.
+  useEffect(() => {
+    if (!anexosNovos?.length) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza com a lista que vem de fora
+    setAnexos((atual) => [...atual, ...anexosNovos.filter((n) => !atual.some((a) => a.id === n.id))]);
+  }, [anexosNovos]);
   const destino = negocio.contato?.email?.trim() || "";
 
   // A chave de idempotência é da MENSAGEM, não do clique — mesmo desenho do

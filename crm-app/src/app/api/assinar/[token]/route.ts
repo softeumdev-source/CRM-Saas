@@ -220,6 +220,9 @@ export async function POST(request: Request, context: { params: Promise<{ token:
         }));
 
         const numero = info?.proposta?.numero || "";
+        // O contrato (documento = 'contrato') e UM arquivo so, no lugar do
+        // "comercial"; nao ha Proposta Tecnica para assinar nem para regerar.
+        const ehContrato = (info?.proposta as { documento?: string } | undefined)?.documento === "contrato";
         const titulo = info?.negocio?.titulo || "";
 
         // E-mails de faturamento preenchidos pelos signatários, SEM duplicar:
@@ -241,24 +244,26 @@ export async function POST(request: Request, context: { params: Promise<{ token:
         // simplesmente não seria gerado, em silêncio, dentro do `try`.
         const [comercialResp, tecnicaResp] = await Promise.all([
           admin.storage.from("assinatura-publica").download(`${token}/comercial.pdf`),
-          admin.storage.from("assinatura-publica").download(`${token}/tecnica.pdf`),
+          ehContrato
+            ? Promise.resolve({ data: null })
+            : admin.storage.from("assinatura-publica").download(`${token}/tecnica.pdf`),
         ]);
 
-        if (comercialResp.data && tecnicaResp.data) {
+        if (comercialResp.data && (ehContrato || tecnicaResp.data)) {
           // Regera o comercial com o(s) e-mail(s) de faturamento preenchido(s),
           // renderizando nativamente (react-pdf) em vez de "carimbar" texto no
           // PDF pronto — o que dependia do encoding e falhava silenciosamente.
           // Layout idêntico ao original → posições de assinatura preservadas.
           // Em qualquer falha, cai no PDF original já enviado.
           let comercialBuf: ArrayBuffer | Uint8Array = await comercialResp.data.arrayBuffer();
-          let tecnicaBuf: ArrayBuffer | Uint8Array = await tecnicaResp.data.arrayBuffer();
+          let tecnicaBuf: ArrayBuffer | Uint8Array | null = tecnicaResp.data ? await tecnicaResp.data.arrayBuffer() : null;
 
           // Sempre regenera o comercial para assinatura (mesmo sem e-mail de
           // faturamento): é assim que a NOTA DE VALIDADE sai do documento assinado
           // (montarDados usa validadeDias=0). Como a nota fica fora do fluxo, o
           // layout é idêntico ao original e as posições de assinatura se mantêm.
           // Em qualquer falha, cai no PDF original já enviado.
-          {
+          if (!ehContrato) {
             try {
               const { data: envRow } = await admin
                 .from("envelopes")
@@ -292,7 +297,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
                 if (camposComercial.length > 0) {
                   comercialBuf = await embutirAssinaturasNoPdf(comercialBuf, camposComercial, sig.ordem as number, sig.assinatura_tipo, sig.assinatura_dados);
                 }
-                if (camposTecnica.length > 0) {
+                if (camposTecnica.length > 0 && tecnicaBuf) {
                   tecnicaBuf = await embutirAssinaturasNoPdf(tecnicaBuf, camposTecnica, sig.ordem as number, sig.assinatura_tipo, sig.assinatura_dados);
                 }
               }
@@ -302,24 +307,28 @@ export async function POST(request: Request, context: { params: Promise<{ token:
           const comercialAssinado = await gerarPdfComCertificado(comercialBuf, {
             titulo,
             assinantes,
-            numero: `${numero} (Comercial)`,
+            numero: ehContrato ? `${numero} (Contrato)` : `${numero} (Comercial)`,
             emailFaturamento: emailFat || undefined,
           });
-          const tecnicaAssinado = await gerarPdfComCertificado(tecnicaBuf, {
-            titulo,
-            assinantes,
-            numero: `${numero} (Tecnica)`,
-          });
+          const tecnicaAssinado = tecnicaBuf
+            ? await gerarPdfComCertificado(tecnicaBuf, {
+                titulo,
+                assinantes,
+                numero: `${numero} (Tecnica)`,
+              })
+            : null;
 
           await Promise.all([
             admin.storage.from("assinatura-publica").upload(`${token}/comercial-assinado.pdf`, comercialAssinado, {
               contentType: "application/pdf",
               upsert: true,
             }),
-            admin.storage.from("assinatura-publica").upload(`${token}/tecnica-assinado.pdf`, tecnicaAssinado, {
-              contentType: "application/pdf",
-              upsert: true,
-            }),
+            tecnicaAssinado
+              ? admin.storage.from("assinatura-publica").upload(`${token}/tecnica-assinado.pdf`, tecnicaAssinado, {
+                  contentType: "application/pdf",
+                  upsert: true,
+                })
+              : Promise.resolve(null),
           ]);
 
           // O QUE VAI PARA O BANCO É CAMINHO; o que vai para o e-mail é o
@@ -333,11 +342,13 @@ export async function POST(request: Request, context: { params: Promise<{ token:
           const urlComercial = `${origemApp}/api/pdf-publico/${token}/comercial-assinado.pdf`;
           const urlTecnica = `${origemApp}/api/pdf-publico/${token}/tecnica-assinado.pdf`;
 
-          documentosAssinados = { comercial: urlComercial, tecnica: urlTecnica };
+          documentosAssinados = { comercial: urlComercial, tecnica: tecnicaAssinado ? urlTecnica : "" };
           await supabase.rpc("salvar_pdf_assinado", {
             p_token: token,
             p_comercial_path: caminhoComercial,
-            p_tecnica_path: caminhoTecnica,
+            // Sem Tecnica (contrato) o caminho vai nulo; a funcao so recusa
+            // caminho fora do padrao, e nulo nao e caminho.
+            p_tecnica_path: (tecnicaAssinado ? caminhoTecnica : null) as unknown as string,
           });
 
           // Amplia a consulta que ja existia em vez de somar outra ida: o
@@ -370,15 +381,19 @@ export async function POST(request: Request, context: { params: Promise<{ token:
           // e o documento deixa de depender de uma URL publica eterna.
           const anexosAssinados = [
             {
-              nome: `proposta-${numero}-comercial-assinada.pdf`,
+              nome: ehContrato ? `contrato-${numero}-assinado.pdf` : `proposta-${numero}-comercial-assinada.pdf`,
               mime: "application/pdf",
               conteudo: Buffer.from(comercialAssinado),
             },
-            {
-              nome: `proposta-${numero}-tecnica-assinada.pdf`,
-              mime: "application/pdf",
-              conteudo: Buffer.from(tecnicaAssinado),
-            },
+            ...(tecnicaAssinado
+              ? [
+                  {
+                    nome: `proposta-${numero}-tecnica-assinada.pdf`,
+                    mime: "application/pdf",
+                    conteudo: Buffer.from(tecnicaAssinado),
+                  },
+                ]
+              : []),
           ];
 
           for (const emailDest of destinatarios) {
@@ -386,23 +401,25 @@ export async function POST(request: Request, context: { params: Promise<{ token:
             await enviarDoTenant(admin, tenantId, {
               para: emailDest,
               anexos: anexosAssinados,
-              assunto: `Proposta ${numero} assinada por todos — documentos para download`,
+              assunto: ehContrato
+                ? `Contrato ${numero} assinado por todos — documento para download`
+                : `Proposta ${numero} assinada por todos — documentos para download`,
               html: emailBase(`
                 <h2 style="margin-top:0;">Documentação assinada disponível para download</h2>
                 ${sigNome ? `<p>Olá ${escaparHtml(sigNome)},</p>` : ""}
-                <p>Todos os signatários concluíram a assinatura da proposta <strong>${escaparHtml(numero)}</strong>${titulo ? ` — ${escaparHtml(titulo)}` : ""}.</p>
+                <p>Todos os signatários concluíram a assinatura ${ehContrato ? "do contrato" : "da proposta"} <strong>${escaparHtml(numero)}</strong>${titulo ? ` — ${escaparHtml(titulo)}` : ""}.</p>
                 <p>Os documentos assinados, com certificado de conclusão, estão disponíveis para download:</p>
                 <table style="width:100%; margin: 20px 0; border-collapse:collapse;">
                   <tr>
                     <td style="padding:12px; text-align:center;">
-                      <a href="${urlComercial}" style="display:inline-block; background:#4f46e5; color:#fff; padding:12px 24px; border-radius:12px; text-decoration:none; font-weight:700; font-size:13px;">Proposta Comercial</a>
+                      <a href="${urlComercial}" style="display:inline-block; background:#4f46e5; color:#fff; padding:12px 24px; border-radius:12px; text-decoration:none; font-weight:700; font-size:13px;">${ehContrato ? "Contrato assinado" : "Proposta Comercial"}</a>
                     </td>
                   </tr>
-                  <tr>
+                  ${tecnicaAssinado ? `<tr>
                     <td style="padding:12px; text-align:center;">
                       <a href="${urlTecnica}" style="display:inline-block; background:#0f172a; color:#fff; padding:12px 24px; border-radius:12px; text-decoration:none; font-weight:700; font-size:13px;">Proposta Técnica</a>
                     </td>
-                  </tr>
+                  </tr>` : ""}
                 </table>
                 <p style="font-size:12px; color:#64748b;">Os documentos incluem o certificado de conclusão com os dados de todos os signatários.</p>
               `, { assinatura }),
@@ -434,7 +451,7 @@ export async function POST(request: Request, context: { params: Promise<{ token:
         const admin = createAdminClient();
         const { data: sigProximo } = await admin
           .from("signatarios")
-          .select("token, nome, email, envelope:envelopes(proposta:propostas(numero, tenant_id, negocio:negocios(contato:contatos(nome, empresa))))")
+          .select("token, nome, email, envelope:envelopes(proposta:propostas(numero, tenant_id, documento, negocio:negocios(contato:contatos(nome, empresa))))")
           .eq("id", proximo.id)
           .single();
 
@@ -444,13 +461,14 @@ export async function POST(request: Request, context: { params: Promise<{ token:
           const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
           const envioProximo = await enviarDoTenant(admin, prop?.tenant_id, {
             para: sigProximo.email,
-            assunto: `Proposta Softeum ${prop?.numero ?? ""} - assinatura eletronica`,
+            assunto: `${prop?.documento === "contrato" ? "Contrato" : "Proposta"} Softeum ${prop?.numero ?? ""} - assinatura eletronica`,
             html: emailDeAssinatura({
               nome: sigProximo.nome,
               numero: prop?.numero ?? "",
               empresa: contatoProx?.empresa || contatoProx?.nome || "sua empresa",
               link: `${origin}/assinar/${sigProximo.token}`,
               assinatura: await quemAssina(admin, prop?.tenant_id),
+              documento: prop?.documento === "contrato" ? "contrato" : "proposta",
             }),
           });
 
