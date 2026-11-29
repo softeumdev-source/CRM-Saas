@@ -209,9 +209,9 @@ export const SELECT_NEGOCIO_COMPLETO = `*, contato:contatos(*), responsavel:usua
  * componente se chamava `CopilotoTab`, e não havia IA nenhuma dentro. Agora a
  * aba é a conversa com o cliente, e o nome diz isso.
  */
-export type Aba = "geral" | "cadencia" | "proposta" | "email" | "sequencia";
+export type Aba = "geral" | "cadencia" | "proposta" | "email";
 
-const ABAS_VALIDAS: readonly string[] = ["geral", "cadencia", "proposta", "email", "sequencia"];
+const ABAS_VALIDAS: readonly string[] = ["geral", "cadencia", "proposta", "email"];
 
 /**
  * Apelidos de abas que já existiram.
@@ -228,7 +228,10 @@ const ABAS_VALIDAS: readonly string[] = ["geral", "cadencia", "proposta", "email
  * Todos continuam aceitos: existem em notificações já enviadas e em favoritos,
  * e quebrá-los levaria a pessoa para a aba errada sem explicação.
  */
-const APELIDOS: Record<string, Aba> = { ia: "email", conversa: "email", whatsapp: "sequencia" };
+// A aba "Cadência" saiu (como no Softeum CRM): a fila de toques e o registro de
+// resposta moram agora no fim de "Reuniões e atividades", e os links antigos
+// caem lá.
+const APELIDOS: Record<string, Aba> = { ia: "email", conversa: "email", whatsapp: "cadencia", sequencia: "cadencia" };
 
 export function normalizarAba(valor: string | undefined): Aba | undefined {
   if (valor && APELIDOS[valor]) return APELIDOS[valor];

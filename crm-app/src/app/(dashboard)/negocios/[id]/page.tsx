@@ -17,9 +17,9 @@ export default async function NegocioPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; cadencia?: string }>;
 }) {
-  const [{ id }, { tab }] = await Promise.all([params, searchParams]);
+  const [{ id }, { tab, cadencia }] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
 
   // O negócio vem primeiro porque o seletor de etapa tem que oferecer as
@@ -103,6 +103,7 @@ export default async function NegocioPage({
       usuarioAtual={usuarioAtual!}
       vendedor={vendedor}
       abaInicial={normalizarAba(tab) ?? "email"}
+      abrirCadencia={cadencia === "1" || tab === "sequencia" || tab === "whatsapp"}
     />
   );
 }

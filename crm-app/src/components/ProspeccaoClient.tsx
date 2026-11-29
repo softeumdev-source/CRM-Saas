@@ -841,7 +841,7 @@ export function ProspeccaoClient(dados: DadosDaProspeccao) {
                               </Link>
                             )}
                             {status === "toque_pronto" ? (
-                              <Link href={`/negocios/${n.id}?tab=sequencia`} prefetch={false} className={botaoContorno}>
+                              <Link href={`/negocios/${n.id}?tab=cadencia&cadencia=1`} prefetch={false} className={botaoContorno}>
                                 Enviar toque
                               </Link>
                             ) : (

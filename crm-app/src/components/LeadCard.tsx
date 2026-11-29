@@ -119,7 +119,7 @@ export function LeadCard({
   const destino = respondeu
     ? `/negocios/${negocio.id}?tab=email`
     : temAlgoPendente
-      ? `/negocios/${negocio.id}?tab=sequencia`
+      ? `/negocios/${negocio.id}?tab=cadencia&cadencia=1`
       : `/negocios/${negocio.id}`;
   const IconeCanal = negocio.ultima_resposta_canal === "whatsapp" ? MessageCircle : Mail;
   const IconeCadencia = cadencia?.canalProximo === "whatsapp" ? MessageCircle : Mail;

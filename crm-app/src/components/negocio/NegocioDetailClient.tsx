@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { ArrowRightLeft, CalendarClock, CalendarPlus, ChevronRight, FileSignature, FileText, Mail, MessageCircle, Pencil, Phone, Presentation, RotateCcw, ScrollText, Send, Trophy, User, X, XCircle } from "lucide-react";
+import { ArrowRightLeft, CalendarClock, CalendarPlus, ChevronRight, FileSignature, FileText, Mail, MessageCircle, Pencil, Phone, Presentation, RotateCcw, ScrollText, Send, Trophy, User, X, XCircle, ChevronDown } from "lucide-react";
 import { DocumentoModal } from "@/components/negocio/DocumentoModal";
 import type { TipoDocumento } from "@/lib/documentos/campos";
 import type { Anexo } from "@/lib/anexosUpload";
@@ -57,7 +57,6 @@ const ABAS: readonly ItemDeAba<Aba>[] = [
   { chave: "email", rotulo: "E-mail e proposta", icone: Mail },
   { chave: "cadencia", rotulo: "Reuniões e atividades", icone: CalendarClock },
   { chave: "proposta", rotulo: "Documentos e assinatura", icone: FileSignature },
-  { chave: "sequencia", rotulo: "Cadência", icone: Send },
   { chave: "geral", rotulo: "Dados do cliente", icone: User },
 ];
 
@@ -79,6 +78,7 @@ export function NegocioDetailClient({
   usuarioAtual,
   vendedor,
   abaInicial = "email",
+  abrirCadencia = false,
 }: {
   negocioInicial: NegocioComRelacoes;
   pipeline: Pipeline | null;
@@ -98,6 +98,8 @@ export function NegocioDetailClient({
   vendedor: string;
   /** Vem de `?tab=` — as notificações do sino abrem direto na cadência. */
   abaInicial?: Aba;
+  /** Chegou pelo "Enviar toque": abre a seção da cadência. */
+  abrirCadencia?: boolean;
 }) {
   const router = useRouter();
   const [negocio, setNegocio] = useState(negocioInicial);
@@ -849,6 +851,7 @@ export function NegocioDetailClient({
         />
       )}
       {aba === "cadencia" && (
+        <div className="space-y-5">
         <CadenciaTab
           aoEditarReuniao={setEditandoReuniao}
           aoResponderComparecimento={devolucao ? responderComparecimento : undefined}
@@ -861,6 +864,22 @@ export function NegocioDetailClient({
             void recarregar();
           }}
         />
+        {/* A antiga aba "Cadência": a fila de toques para aprovar/enviar e o
+            registro da resposta. Fechada por padrão; abre sozinha quando a
+            pessoa chega pelo "Enviar toque" da Prospecção. */}
+        <details open={abrirCadencia} className="group rounded-2xl border border-fio bg-superficie shadow-cartao">
+          <summary className="foco flex cursor-pointer list-none items-center gap-2 rounded-2xl px-5 py-4 text-corpo font-semibold text-tinta hover:bg-recuo">
+            <Send className="h-4 w-4 text-acento" aria-hidden />
+            Cadência de prospecção
+            <span className="text-rotulo font-normal text-tinta-suave">toques, aprovação e resposta do lead</span>
+            <ChevronDown className="ml-auto h-4 w-4 text-tinta-suave transition-transform duration-150 group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="space-y-5 border-t border-fio p-4">
+            <MensagensTab negocio={negocio} usuarioAtual={usuarioAtual} />
+            <RegistroDeResposta negocio={negocio} />
+          </div>
+        </details>
+        </div>
       )}
       {aba === "proposta" && (
         <PropostaTab
@@ -950,12 +969,6 @@ export function NegocioDetailClient({
           a resposta para a cadência e acende o selo no Kanban —, e ela fica
           aqui, colada na fila de aprovação, porque separá-las era pedir para
           alguém aprovar o toque 4 de quem respondeu na tela do lado. */}
-      {aba === "sequencia" && (
-        <div className="space-y-5">
-          <MensagensTab negocio={negocio} usuarioAtual={usuarioAtual} />
-          <RegistroDeResposta negocio={negocio} />
-        </div>
-      )}
 
           </div>
         </section>
