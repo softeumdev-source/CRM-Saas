@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import {
   AlertTriangle,
   FileText,
@@ -24,8 +24,9 @@ import { comPrazo } from "@/lib/prazo";
 import { mensagemDeFalha } from "@/lib/erros";
 import { useSincronizacao } from "@/lib/supabase/realtime";
 import type { NegocioComRelacoes, Plano, PropostaComRelacoes, SolicitacaoDesconto, Usuario } from "@/lib/types";
-import { AVISOS_PREVIOS_DIAS, formatarMoeda, ROTULO_PAPEL_SIGNATARIO } from "@/lib/types";
+import { formatarMoeda, ROTULO_PAPEL_SIGNATARIO } from "@/lib/types";
 import { PdfFieldEditor, type CampoAssinatura } from "@/components/PdfFieldEditor";
+import type { TipoDocumento } from "@/lib/documentos/campos";
 import { abrirPdf } from "@/lib/storage";
 import { Botao, Confirmar, Ponto, Selo, type Tom } from "@/components/ui";
 
@@ -37,15 +38,6 @@ import { Botao, Confirmar, Ponto, Selo, type Tom } from "@/components/ui";
 function semDuplicadas<T extends { id: string }>(lista: T[]): T[] {
   const vistos = new Set<string>();
   return lista.filter((p) => (vistos.has(p.id) ? false : (vistos.add(p.id), true)));
-}
-
-function parseMoeda(texto: string): number {
-  const limpo = texto.replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", ".");
-  return parseFloat(limpo) || 0;
-}
-
-function exibirMoeda(valor: number): string {
-  return valor.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 // Era um mapa de CLASSES, que e uma segunda escala de cor concorrendo com a do
@@ -107,27 +99,24 @@ type EtapaEnvio = "signatarios" | "editor" | null;
 
 export function PropostaTab({
   negocio,
-  planos,
   propostasIniciais,
   usuarioAtual,
+  aoAbrirDocumento,
+  abrirEnvioDe,
 }: {
   negocio: NegocioComRelacoes;
   planos: Plano[];
   propostasIniciais: PropostaComRelacoes[];
   usuarioAtual: Usuario;
+  /** Abre o formulario de um documento (o modal mora na ficha). */
+  aoAbrirDocumento?: (tipo: TipoDocumento, assinatura?: boolean) => void;
+  /** Contrato recem-criado: abre direto o passo "quem vai assinar". */
+  abrirEnvioDe?: string | null;
 }) {
   const isAdmin = usuarioAtual.role === "admin";
   const [propostas, setPropostas] = useEstadoDaProp(propostasIniciais, semDuplicadas);
-  const [planoId, setPlanoId] = useState(planos[0]?.id || "");
 
-  // O pai assina o Realtime de propostas/envelopes/signatários e repassa a
-  // lista viva por props — o status de assinatura abaixo atualiza sozinho.
-  const plano = planos.find((p) => p.id === planoId);
 
-  const [avisoPrevioDias, setAvisoPrevioDias] = useState(180);
-  const [prazoContratoMeses, setPrazoContratoMeses] = useState(12);
-
-  const [gerando, setGerando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [enviandoId, setEnviandoId] = useState<string | null>(null);
   const [ultimoResultado, setUltimoResultado] = useState<{
@@ -146,15 +135,11 @@ export function PropostaTab({
   const [camposAssinatura, setCamposAssinatura] = useState<CampoAssinatura[]>([]);
   const [documentoEditor, setDocumentoEditor] = useState<"comercial" | "tecnica">("comercial");
 
-  const setupPlano = (plano?.valor_setup_plataforma || 0) + (plano?.valor_setup_erp || 0) + (plano?.valor_setup_catalogo || 0);
 
   const temCnpj = !!negocio.contato?.cnpj?.trim();
-  const valorMensalBase = (plano?.valor_plataforma_base || 0) + (plano?.valor_uso_base || 0);
 
   // Solicitação de desconto (vendedor pede abaixo do plano; admin aprova)
   const [solicitacao, setSolicitacao] = useState<SolicitacaoDesconto | null>(null);
-  const [motivoDesconto, setMotivoDesconto] = useState("");
-  const [enviandoSolic, setEnviandoSolic] = useState(false);
   const [decidindo, setDecidindo] = useState(false);
   const [respostaAdmin, setRespostaAdmin] = useState("");
 
@@ -176,54 +161,9 @@ export function PropostaTab({
     carregarAoMontar: true,
   });
 
-  const descontoAprovado = solicitacao?.status === "aprovado" ? solicitacao : null;
-  // Piso do vendedor: base do plano, rebaixado pelo desconto aprovado (se houver).
-  const minMensal = isAdmin
-    ? 0
-    : descontoAprovado
-      ? Math.min(valorMensalBase, Number(descontoAprovado.valor_mensal_solicitado))
-      : valorMensalBase;
-  const minSetup = isAdmin
-    ? 0
-    : descontoAprovado
-      ? Math.min(500, Number(descontoAprovado.valor_setup_solicitado))
-      : 500;
-
-  const [valorSetupTexto, setValorSetupTexto] = useState(exibirMoeda(Math.max(setupPlano, isAdmin ? 0 : 500)));
-  const [valorMensalTexto, setValorMensalTexto] = useState(exibirMoeda(valorMensalBase));
-
-  const valorMensal = parseMoeda(valorMensalTexto);
-  const valorSetup = parseMoeda(valorSetupTexto);
-
-  // Vendedor abaixo do piso permitido → precisa de aprovação antes de gerar
-  const abaixoDoMinimo = !isAdmin && (valorMensal < minMensal - 0.001 || valorSetup < minSetup - 0.001);
   const solicPendente = solicitacao?.status === "pendente";
 
-  const solicitarDesconto = async () => {
-    setEnviandoSolic(true);
-    setErro(null);
-    const supabase = createClient();
-    const { data, error } = await supabase.rpc("solicitar_desconto", {
-      p_negocio_id: negocio.id,
-      p_plano_id: planoId,
-      p_valor_mensal: valorMensal,
-      p_valor_setup: valorSetup,
-      // O gerador de tipos declara todo parametro `text` como `string`, mesmo
-      // quando a funcao aceita NULL — e esta aceita: `p_motivo` NAO tem DEFAULT,
-      // entao a chave precisa ir, e vai nula quando ninguem escreveu motivo.
-      // O cast e so nesta expressao: nos outros quatro parametros a conferencia
-      // de nome e tipo continua de pe, que era o que o `as any` no objeto
-      // inteiro desligava.
-      p_motivo: (motivoDesconto.trim() || null) as unknown as string,
-    });
-    setEnviandoSolic(false);
-    if (error) {
-      setErro("Falha ao solicitar desconto: " + error.message);
-      return;
-    }
-    setSolicitacao(data);
-    setMotivoDesconto("");
-  };
+
 
   const decidirDesconto = async (aprovar: boolean) => {
     if (!solicitacao) return;
@@ -247,58 +187,7 @@ export function PropostaTab({
     setRespostaAdmin("");
   };
 
-  /**
-   * ESTE BOTÃO FICAVA GIRANDO PARA SEMPRE.
-   *
-   * O corpo era `await fetch` → `await resp.json()` → `setGerando(false)`, sem
-   * `try`. As duas promessas rejeitam de verdade: o `fetch` quando a rede cai,
-   * e o `.json()` quando a resposta não é JSON — que é justamente o 504/500 em
-   * HTML que esta rota tende a devolver, porque ela gera DOIS PDFs no servidor.
-   * Rejeitando qualquer uma, o `setGerando(false)` nunca rodava: o botão ficava
-   * `disabled` com o spinner girando, sem mensagem nenhuma, e a única saída era
-   * recarregar a página. O vendedor não tinha como saber se a proposta saiu.
-   *
-   * `comPrazo` com 60s e não o padrão de 12: dois PDFs demoram. O prazo existe
-   * porque rede bloqueada (proxy, portal cativo, VPN caindo) PENDURA em vez de
-   * rejeitar — está escrito em `lib/prazo.ts`, e sem ele o `try` não salva.
-   */
-  const handleGerar = async () => {
-    setErro(null);
-    setGerando(true);
-    try {
-      const resp = await comPrazo(
-        fetch("/api/propostas/gerar", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            negocioId: negocio.id,
-            planoId,
-            avisoPrevioDias,
-            valorPlataforma: valorMensal,
-            valorUso: 0,
-            qtdCaixasEmail: 0,
-            qtdNumerosWhatsapp: 0,
-            prazoContratoMeses,
-            valorSetup,
-          }),
-        }),
-        60_000,
-      );
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        setErro(data.error || "Erro ao gerar proposta.");
-        return;
-      }
-      setPropostas((prev) => semDuplicadas([{ ...data.proposta, plano, envelopes: [] }, ...prev]));
-      const supabaseClient = createClient();
-      await supabaseClient.from("negocios").update({ valor: valorMensal }).eq("id", negocio.id);
-      if (data.urlComercial) window.open(data.urlComercial, "_blank");
-    } catch (e) {
-      setErro(mensagemDeFalha(e, "Não foi possível gerar a proposta. Tente de novo."));
-    } finally {
-      setGerando(false);
-    }
-  };
+
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [excluindoProposta, setExcluindoProposta] = useState<any>(null);
@@ -325,6 +214,18 @@ export function PropostaTab({
     setCamposAssinatura([]);
     setErro(null);
   };
+  // Contrato recem-criado nas Acoes rapidas: abre direto "quem vai assinar",
+  // sem a pessoa ter de achar o botao na lista. Uma vez por contrato.
+  const [envioAberto, setEnvioAberto] = useState<string | null>(null);
+  useEffect(() => {
+    if (!abrirEnvioDe || envioAberto === abrirEnvioDe) return;
+    if (!propostas.some((p) => p.id === abrirEnvioDe)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- abre o passo uma vez, quando o contrato chega
+    setEnvioAberto(abrirEnvioDe);
+    abrirEnvio(abrirEnvioDe);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- abrirEnvio so le estado atual do formulario
+  }, [abrirEnvioDe, envioAberto, propostas]);
+
 
   const avancarParaEditor = async () => {
     const signatariosValidos = signatarios.filter((s) => s.nome.trim() && s.email.trim());
@@ -471,104 +372,60 @@ export function PropostaTab({
   return (
     <div className="space-y-5">
       {!temCnpj && (
-        <div className="p-4 bg-alerta-fraco border border-alerta/40 rounded-2xl flex items-start gap-3">
-          <AlertTriangle className="h-5 w-5 text-alerta shrink-0 mt-0.5" />
+        <div className="flex items-start gap-3 rounded-2xl border border-alerta/40 bg-alerta-fraco p-4">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-alerta" />
           <div>
-            <p className="text-corpo font-medium text-alerta">CNPJ obrigatório</p>
+            <p className="text-corpo font-medium text-alerta">Falta o CNPJ do cliente</p>
             <p className="text-rotulo text-alerta">
-              Este contato ainda não tem CNPJ cadastrado. Preencha o CNPJ na aba &quot;Visão Geral&quot; antes de gerar a proposta.
+              Preencha o CNPJ em Dados do cliente: ele vai na proposta e no contrato.
             </p>
           </div>
         </div>
       )}
 
-      <div className={`bg-superficie rounded-2xl border border-fio shadow-cartao p-5 space-y-4 ${!temCnpj ? "opacity-50 pointer-events-none" : ""}`}>
-        <h3 className="font-medium text-corpo text-tinta">Gerar nova proposta</h3>
-
-        <div>
-          {/* Caixa normal em `text-tinta-suave`: e a tipografia do rotulo do
-              `Campo` (ui/Campo.tsx). O htmlFor/id fica como esta — ja liga
-              rotulo e controle, que era o outro motivo de existir o Campo. */}
-          <label htmlFor="propostata-1" className="text-rotulo font-medium text-tinta-suave block mb-1">Plano</label>
-          <select id="propostata-1" value={planoId} onChange={(e) => {
-            setPlanoId(e.target.value);
-            const p = planos.find((x) => x.id === e.target.value);
-            const newSetup = (p?.valor_setup_plataforma || 0) + (p?.valor_setup_erp || 0) + (p?.valor_setup_catalogo || 0);
-            setValorSetupTexto(exibirMoeda(Math.max(newSetup, minSetup)));
-            const newMensal = (p?.valor_plataforma_base || 0) + (p?.valor_uso_base || 0);
-            setValorMensalTexto(exibirMoeda(newMensal));
-          }} className="foco w-full px-3 py-2 text-corpo bg-recuo border border-fio rounded-xl font-medium">
-            {planos.map((p) => (
-              <option key={p.id} value={p.id}>{p.nome} — até {p.franquia_pedidos.toLocaleString("pt-BR")} pedidos/mês</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="bg-acento-fraco border border-fio rounded-xl p-4">
-          <label htmlFor="propostata-2" className="text-rotulo font-medium text-acento block mb-1">Mensalidade do plano</label>
-          <div className="flex items-center gap-2">
-            <span className="text-corpo text-acento">R$</span>
-            <input id="propostata-2"
-              type="text"
-              inputMode="decimal"
-              value={valorMensalTexto}
-              onChange={(e) => setValorMensalTexto(e.target.value)}
-              onBlur={() => setValorMensalTexto(exibirMoeda(parseMoeda(valorMensalTexto)))}
-              className="foco flex-1 px-3 py-2 text-titulo font-medium text-acento bg-superficie border border-fio rounded-xl"
-            />
-            <span className="text-corpo font-medium text-tinta-suave">/mês</span>
-          </div>
-          {!isAdmin && (
-            <p className="text-rotulo text-tinta-suave mt-1">
-              {descontoAprovado
-                ? `Desconto aprovado: pode cobrar a partir de ${formatarMoeda(minMensal)}.`
-                : `Valor mínimo do plano: ${formatarMoeda(valorMensalBase)}.`}{" "}
-              Excedente de {formatarMoeda(plano?.valor_excedente_pedido)} por pedido acima da franquia.
-            </p>
-          )}
-          {isAdmin && (
-            <p className="text-rotulo text-tinta-suave mt-1">
-              Valor base do plano: {formatarMoeda(valorMensalBase)}. Admin pode definir qualquer valor. Excedente de {formatarMoeda(plano?.valor_excedente_pedido)}/pedido.
-            </p>
-          )}
-        </div>
-
-        <div className="bg-recuo border border-fio rounded-xl p-4">
-          <label htmlFor="propostata-3" className="text-rotulo font-medium text-tinta-suave block mb-1">Setup (cobrança única)</label>
-          <div className="flex items-center gap-2">
-            <span className="text-corpo text-tinta-suave">R$</span>
-            <input id="propostata-3"
-              type="text"
-              inputMode="decimal"
-              value={valorSetupTexto}
-              onChange={(e) => setValorSetupTexto(e.target.value)}
-              onBlur={() => setValorSetupTexto(exibirMoeda(parseMoeda(valorSetupTexto)))}
-              className="foco flex-1 px-3 py-2 text-titulo font-medium bg-superficie border border-fio rounded-xl"
-            />
-          </div>
-          <p className="text-rotulo text-tinta-suave mt-1">
-            Valor padrão do plano: {formatarMoeda(setupPlano)}.{" "}
-            {isAdmin ? "Admin pode definir qualquer valor, inclusive R$ 0." : "Mínimo para vendedor: R$ 500,00."}
+      {/* Os quatro documentos do Softeum Flow. Cada um abre o formulario ja
+          preenchido; a Proposta Comercial aplica o plano e a regra de
+          desconto, e o Contrato sai da ultima Proposta Comercial. */}
+      <section className="overflow-hidden rounded-2xl border border-fio bg-superficie">
+        <div className="border-b border-fio px-5 py-4">
+          <h3 className="text-corpo-lg font-semibold text-tinta">Documentos</h3>
+          <p className="text-rotulo text-tinta-suave">
+            Gere, baixe ou anexe ao e-mail. Só o contrato vai para assinatura eletrônica.
           </p>
         </div>
-
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label htmlFor="propostata-4" className="text-rotulo font-medium text-tinta-suave block mb-1">Prazo contrato (meses)</label>
-            <input id="propostata-4" type="number" min={1} value={prazoContratoMeses} onChange={(e) => setPrazoContratoMeses(parseInt(e.target.value) || 12)} className="foco w-full px-3 py-2 text-corpo bg-recuo border border-fio rounded-xl" />
-          </div>
-          <div>
-            <label htmlFor="propostata-5" className="text-rotulo font-medium text-tinta-suave block mb-1">Aviso prévio de rescisão</label>
-            <select id="propostata-5" value={avisoPrevioDias} onChange={(e) => setAvisoPrevioDias(parseInt(e.target.value))} className="foco w-full px-3 py-2 text-corpo bg-recuo border border-fio rounded-xl font-medium">
-              {AVISOS_PREVIOS_DIAS.map((d) => (
-                <option key={d} value={d}>{d} dias {d === 180 ? "(padrão)" : ""}</option>
-              ))}
-            </select>
-          </div>
+        <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+          {(
+            [
+              { tipo: "comercial", titulo: "Proposta Comercial", texto: "Módulos, valores e condições deste cliente.", tom: "bg-alerta-fraco text-alerta" },
+              { tipo: "tecnica", titulo: "Proposta Técnica", texto: "Softeum Pedidos, preparada para esta empresa.", tom: "bg-info-fraco text-info" },
+              { tipo: "apresentacao", titulo: "Apresentação", texto: "Apresentação do Softeum Flow.", tom: "bg-acento-fraco text-acento" },
+              { tipo: "contrato", titulo: "Contrato", texto: "Sai da última Proposta Comercial aceita.", tom: "bg-ok-fraco text-ok" },
+            ] as const
+          ).map((d) => (
+            <div key={d.tipo} className="flex flex-col gap-3 rounded-2xl border border-fio p-4">
+              <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${d.tom}`}>
+                {d.tipo === "contrato" ? <FileSignature className="h-5 w-5" /> : <FileText className="h-5 w-5" />}
+              </span>
+              <div className="flex-1">
+                <p className="text-corpo font-semibold text-tinta">{d.titulo}</p>
+                <p className="text-rotulo text-tinta-suave">{d.texto}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Botao tamanho="sm" variante={d.tipo === "contrato" ? "secundario" : "primario"} onClick={() => aoAbrirDocumento?.(d.tipo)}>
+                  Gerar
+                </Botao>
+                {d.tipo === "contrato" && (
+                  <Botao tamanho="sm" variante="primario" icone={Send} onClick={() => aoAbrirDocumento?.("contrato", true)}>
+                    Enviar para assinatura
+                  </Botao>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
+      </section>
 
-        {/* Aprovação de desconto */}
-        {isAdmin && solicPendente && (
+      {isAdmin && solicPendente && solicitacao && (
           <div className="bg-alerta-fraco border border-alerta/40 rounded-xl p-4 space-y-2">
             <div className="flex items-center gap-2">
               <BadgePercent className="h-4 w-4 text-alerta" />
@@ -621,72 +478,6 @@ export function PropostaTab({
           </div>
         )}
 
-        {!isAdmin && solicPendente && (
-          <div className="bg-alerta-fraco border border-alerta/40 rounded-xl p-3 flex items-center gap-2">
-            <Clock className="h-4 w-4 text-alerta shrink-0" />
-            <p className="text-rotulo text-alerta">
-              Desconto de <strong>{formatarMoeda(Number(solicitacao.valor_mensal_solicitado))}</strong> aguardando aprovação do admin. Você será notificado da decisão.
-            </p>
-          </div>
-        )}
-
-        {!isAdmin && solicitacao?.status === "recusado" && (
-          <div className="bg-risco-fraco border border-risco/40 rounded-xl p-3">
-            <p className="text-rotulo text-risco">
-              Último pedido de desconto foi recusado{solicitacao.resposta_admin ? ` — ${solicitacao.resposta_admin}` : ""}. Ajuste o valor ou solicite novamente.
-            </p>
-          </div>
-        )}
-
-        {!isAdmin && descontoAprovado && (
-          <div className="bg-ok-fraco border border-ok/40 rounded-xl p-3 flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 text-ok shrink-0" />
-            <p className="text-rotulo text-ok">
-              Desconto aprovado: mensalidade a partir de <strong>{formatarMoeda(minMensal)}</strong>
-              {Number(descontoAprovado.valor_setup_solicitado) < 500 && <> e setup a partir de <strong>{formatarMoeda(minSetup)}</strong></>}.
-            </p>
-          </div>
-        )}
-
-        {abaixoDoMinimo && !solicPendente && (
-          <div className="bg-acento-fraco border border-fio-forte rounded-xl p-4 space-y-2">
-            <div className="flex items-center gap-2">
-              <BadgePercent className="h-4 w-4 text-acento" />
-              <p className="text-rotulo font-medium text-acento">Valor abaixo do mínimo do plano</p>
-            </div>
-            <p className="text-rotulo text-acento">
-              Para cobrar {formatarMoeda(valorMensal)}/mês{valorSetup < 500 ? ` e setup de ${formatarMoeda(valorSetup)}` : ""} você precisa de aprovação do admin.
-            </p>
-            <textarea
-              value={motivoDesconto}
-              onChange={(e) => setMotivoDesconto(e.target.value)}
-              placeholder="Justifique o desconto para o admin (ex.: concorrência, volume, relacionamento)"
-              rows={2}
-              className="foco w-full px-3 py-2 text-rotulo bg-superficie border border-fio rounded-lg"
-            />
-            <button
-              onClick={solicitarDesconto}
-              disabled={enviandoSolic}
-              className="foco flex items-center gap-1.5 px-4 py-2 text-rotulo font-medium text-acento-tinta bg-acento-solido hover:bg-acento-solido-hover rounded-lg disabled:opacity-60"
-            >
-              {enviandoSolic ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BadgePercent className="h-3.5 w-3.5" />}
-              Solicitar aprovação de desconto
-            </button>
-          </div>
-        )}
-
-        {erro && !editandoEnvioId && <p className="text-rotulo font-medium text-risco bg-risco-fraco rounded-lg px-3 py-2">{erro}</p>}
-
-        <button
-          onClick={handleGerar}
-          disabled={gerando || !temCnpj || abaixoDoMinimo}
-          title={abaixoDoMinimo ? "Valor abaixo do mínimo — solicite aprovação de desconto." : undefined}
-          className="foco w-full py-2.5 text-corpo font-medium text-acento-tinta bg-acento-solido hover:bg-acento-solido-hover rounded-xl flex items-center justify-center gap-2 disabled:opacity-60"
-        >
-          {gerando ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
-          Gerar proposta (Comercial + Técnica)
-        </button>
-      </div>
 
       <div className="bg-superficie rounded-2xl border border-fio shadow-cartao overflow-hidden">
         <div className="p-5 border-b border-fio">

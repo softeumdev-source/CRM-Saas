@@ -14,7 +14,6 @@ import {
   FileText,
   ShieldCheck,
   Building2,
-  Mail,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
@@ -47,7 +46,6 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
   const [enviando, setEnviando] = useState(false);
   const [concluido, setConcluido] = useState(false);
   const [modalAssinatura, setModalAssinatura] = useState(false);
-  const [emailFaturamento, setEmailFaturamento] = useState("");
   const [tecnicaAberta, setTecnicaAberta] = useState(false);
   const [docsAssinados, setDocsAssinados] = useState<DocumentosAssinados | null>(null);
 
@@ -75,7 +73,6 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
         const envelope = corpo as EnvelopePublico;
         setDados(envelope);
         setNomeDigitado(envelope.signatario.nome);
-        setEmailFaturamento("");
         if (envelope.signatario.status === "assinado") setConcluido(true);
         if (envelope.documentos_assinados) setDocsAssinados(envelope.documentos_assinados);
       })
@@ -103,7 +100,6 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
         body: JSON.stringify({
           tipo: modoAssinatura,
           dados: assinaturaDados,
-          email_faturamento: emailFaturamento.trim() || undefined,
         }),
       });
       if (!resp.ok) {
@@ -142,6 +138,10 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
   }
 
   if (!dados) return null;
+
+  // O que se assina: o contrato (fluxo atual) ou a proposta (envelopes antigos).
+  const ehContrato = dados.proposta.documento === "contrato";
+  const nomeDoDocumento = ehContrato ? "Contrato" : "Proposta Comercial";
 
   const comercialUrl = `/api/pdf-publico/${token}/comercial.pdf`;
   const tecnicaUrl = `/api/pdf-publico/${token}/tecnica.pdf`;
@@ -190,24 +190,10 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
         <SignaturePad onChange={setAssinaturaDesenhada} />
       )}
 
-      <div>
-        <label htmlFor="assinar-email-faturamento" className="flex items-center gap-2 text-rotulo font-medium text-tinta-suave mb-1">
-          <Mail className="h-3.5 w-3.5 text-acento" />
-          E-mail de faturamento
-        </label>
-        <input id="assinar-email-faturamento"
-          type="email"
-          value={emailFaturamento}
-          onChange={(e) => setEmailFaturamento(e.target.value)}
-          placeholder="email@empresa.com.br"
-          className="foco w-full px-3 py-2 text-corpo border border-fio-forte rounded-xl"
-        />
-      </div>
-
       <label htmlFor="assinar-aceite" className="flex items-start gap-2 text-rotulo text-tinta-suave">
         <input id="assinar-aceite" type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)} className="foco mt-0.5" />
         <span>
-          Declaro que li e concordo com os termos das propostas Comercial e Técnica acima, e que esta
+          Declaro que li e concordo com os termos {ehContrato ? "do contrato acima" : "das propostas Comercial e Técnica acima"}, e que esta
           assinatura eletrônica tem validade jurídica nos termos do art. 10, §2º da Medida Provisória
           nº 2.200-2/2001.
         </span>
@@ -226,9 +212,6 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
     </>
   );
 
-  // O que se assina: o contrato (fluxo atual) ou a proposta (envelopes antigos).
-  const ehContrato = dados.proposta.documento === "contrato";
-  const nomeDoDocumento = ehContrato ? "Contrato" : "Proposta Comercial";
 
   return (
     <div className="min-h-screen bg-recuo">

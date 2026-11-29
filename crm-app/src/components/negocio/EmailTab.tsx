@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { ArrowLeft, ChevronDown, Loader2, Mail, Paperclip } from "lucide-react";
+import { ArrowLeft, ChevronDown, Loader2, Mail, Paperclip, PenSquare } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useSincronizacao } from "@/lib/supabase/realtime";
 import { formatarDataHora } from "@/lib/atividades";
@@ -535,13 +535,14 @@ function EmailEProposta({
             <div className="flex items-start gap-3 border-b border-fio px-5 py-4">
               <div className="min-w-0 flex-1">
                 <h2 className="text-corpo-lg font-semibold text-tinta">{aberta.assunto || "(sem assunto)"}</h2>
+                <p className="mb-1 text-rotulo font-semibold uppercase tracking-wide text-acento">Respondendo nesta conversa</p>
                 <p className="mt-0.5 text-rotulo text-tinta-suave">
                   {aberta.mensagens.length} {aberta.mensagens.length === 1 ? "mensagem" : "mensagens"} ·{" "}
                   {negocio.contato?.email || "sem e-mail no contato"}
                 </p>
               </div>
-              <Botao tamanho="sm" icone={ArrowLeft} onClick={() => setAbertaId(null)}>
-                Novo e-mail
+              <Botao tamanho="sm" variante="sutil" icone={ArrowLeft} onClick={() => setAbertaId(null)}>
+                Voltar
               </Botao>
             </div>
             <div className="max-h-[60vh] overflow-y-auto px-5">
@@ -576,9 +577,20 @@ function EmailEProposta({
         {acoesRapidas}
 
         <section className="overflow-hidden rounded-2xl border border-fio bg-superficie shadow-cartao">
-          <div className="flex items-baseline justify-between gap-2 border-b border-fio px-4 py-3">
+          <div className="flex items-center gap-2 border-b border-fio px-4 py-2.5">
             <h3 className="text-corpo font-semibold text-tinta">E-mails trocados</h3>
             <span className="text-rotulo text-tinta-fraca tabular">{threads.length}</span>
+            {/* Sempre a vista: de qualquer conversa, um clique volta ao e-mail novo. */}
+            <button
+              type="button"
+              onClick={() => setAbertaId(null)}
+              aria-pressed={!aberta}
+              className={`foco ml-auto inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-rotulo font-semibold transition-colors duration-150 ease-out ${
+                aberta ? "bg-acento-solido text-acento-tinta hover:bg-acento-solido-hover" : "bg-acento-fraco text-acento"
+              }`}
+            >
+              <PenSquare className="h-3.5 w-3.5" aria-hidden /> Novo e-mail
+            </button>
           </div>
           {carregando && threads.length === 0 ? (
             <p role="status" className="flex items-center gap-2 px-4 py-3 text-rotulo text-tinta-suave">

@@ -56,7 +56,7 @@ import { AgendarReuniao } from "@/components/agenda/AgendarReuniao";
 const ABAS: readonly ItemDeAba<Aba>[] = [
   { chave: "email", rotulo: "E-mail e proposta", icone: Mail },
   { chave: "cadencia", rotulo: "Reuniões e atividades", icone: CalendarClock },
-  { chave: "proposta", rotulo: "Propostas e assinaturas", icone: FileSignature },
+  { chave: "proposta", rotulo: "Documentos e assinatura", icone: FileSignature },
   { chave: "sequencia", rotulo: "Cadência", icone: Send },
   { chave: "geral", rotulo: "Dados do cliente", icone: User },
 ];
@@ -275,6 +275,8 @@ export function NegocioDetailClient({
   // anexo no e-mail.
   const [documentoAberto, setDocumentoAberto] = useState<{ tipo: TipoDocumento; assinatura?: boolean } | null>(null);
   const [anexosGerados, setAnexosGerados] = useState<Anexo[]>([]);
+  // Contrato recem-criado: a aba Documentos abre direto o envio dele.
+  const [contratoNovo, setContratoNovo] = useState<string | null>(null);
   /** A reunião aberta para correção, ou nada. Ver `aoEditarReuniao`. */
   const [editandoReuniao, setEditandoReuniao] = useState<AtividadeComUsuario | null>(null);
   const [entregando, setEntregando] = useState(false);
@@ -861,7 +863,14 @@ export function NegocioDetailClient({
         />
       )}
       {aba === "proposta" && (
-        <PropostaTab negocio={negocio} planos={planos} propostasIniciais={propostas} usuarioAtual={usuarioAtual} />
+        <PropostaTab
+          negocio={negocio}
+          planos={planos}
+          propostasIniciais={propostas}
+          usuarioAtual={usuarioAtual}
+          aoAbrirDocumento={(tipo, assinatura) => setDocumentoAberto({ tipo, assinatura })}
+          abrirEnvioDe={contratoNovo}
+        />
       )}
       {aba === "email" && (
         <EmailTab
@@ -965,8 +974,10 @@ export function NegocioDetailClient({
             setAnexosGerados((atual) => [...atual, anexo]);
             setAba("email");
           }}
-          aoCriarContrato={() => {
+          aoGerado={() => void recarregar()}
+          aoCriarContrato={(id) => {
             setDocumentoAberto(null);
+            setContratoNovo(id);
             void recarregar();
             setAba("proposta");
           }}

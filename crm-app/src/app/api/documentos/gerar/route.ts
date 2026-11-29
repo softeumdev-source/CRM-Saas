@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { caminhoDoAnexo } from "@/lib/anexos";
-import { limparValores, NOME_DO_DOCUMENTO, type TipoDocumento } from "@/lib/documentos/campos";
+import { limparValores, NOME_DO_DOCUMENTO, type TipoDocumento, type Valores } from "@/lib/documentos/campos";
 import { gerarDocumento } from "@/lib/documentos/gerar";
 
 /**
@@ -35,6 +35,8 @@ export async function POST(request: Request) {
     tipo?: string;
     valores?: unknown;
     destino?: string;
+    /** So na Proposta Comercial: o plano que define franquia, piso e excedente. */
+    planoId?: string;
   };
   const tipo = corpo.tipo as TipoDocumento;
   if (!corpo.negocioId || !TIPOS.includes(tipo)) {
@@ -58,12 +60,43 @@ export async function POST(request: Request) {
 
   const valores = limparValores(tipo, corpo.valores);
 
+  // ------------------------------------------------------------ proposta comercial
+  // A Proposta Comercial e o documento que o cliente aceita, e o contrato sai
+  // dela. Por isso ela vira um REGISTRO (propostas, documento = 'proposta'),
+  // com numero, plano e valores — e passa pela mesma regra de preco do
+  // gerador antigo: vendedor nao cobra abaixo do plano sem desconto aprovado.
+  let propostaComercial: { id: string; numero: string } | null = null;
+  if (tipo === "comercial") {
+    const r = await registrarPropostaComercial(supabase, user.id, negocio, valores, corpo.planoId);
+    if ("erro" in r) return NextResponse.json({ error: r.erro }, { status: r.status });
+    propostaComercial = r;
+  }
+
   let documento;
   try {
     documento = await gerarDocumento(tipo, valores, empresa);
   } catch (e) {
     console.error("[documentos] falha ao gerar", tipo, e);
+    if (propostaComercial) await supabase.from("propostas").delete().eq("id", propostaComercial.id);
     return NextResponse.json({ error: "Não foi possível gerar o documento." }, { status: 500 });
+  }
+
+  if (propostaComercial) {
+    const caminhoProposta = `${negocio.tenant_id}/${negocio.id}/${propostaComercial.id}/proposta-${propostaComercial.numero}-comercial.pdf`;
+    const { error: erroPdf } = await supabase.storage
+      .from("documentos")
+      .upload(caminhoProposta, documento.conteudo, { contentType: "application/pdf", upsert: true });
+    if (erroPdf) {
+      await supabase.from("propostas").delete().eq("id", propostaComercial.id);
+      return NextResponse.json({ error: `Não foi possível guardar a proposta: ${erroPdf.message}` }, { status: 500 });
+    }
+    await supabase
+      .from("propostas")
+      .update({ pdf_comercial_path: caminhoProposta, campos_documento: valores })
+      .eq("id", propostaComercial.id);
+    // O valor do negocio passa a ser a mensalidade proposta.
+    const mensal = dinheiroDoTexto(String(valores.mensalidade_valor ?? ""));
+    if (mensal > 0) await supabase.from("negocios").update({ valor: mensal }).eq("id", negocio.id);
   }
 
   // ------------------------------------------------------------ assinatura
@@ -141,9 +174,106 @@ export async function POST(request: Request) {
   await supabase.from("atividades").insert({
     negocio_id: negocio.id,
     tipo: "proposta",
-    titulo: `${NOME_DO_DOCUMENTO[tipo]} ${tipo === "contrato" ? "gerado" : "gerada"} para o cliente`,
+    titulo: propostaComercial
+      ? `Proposta Comercial ${propostaComercial.numero} gerada`
+      : `${NOME_DO_DOCUMENTO[tipo]} ${tipo === "contrato" ? "gerado" : "gerada"} para o cliente`,
     usuario_id: user.id,
   });
   const { data: link } = await supabase.storage.from("documentos").createSignedUrl(caminho, 3600);
-  return NextResponse.json({ anexo, url: link?.signedUrl ?? null });
+  return NextResponse.json({ anexo, url: link?.signedUrl ?? null, proposta: propostaComercial });
+}
+
+/** "R$ 1.890,00" -> 1890. Texto sem numero vira 0. */
+function dinheiroDoTexto(t: string): number {
+  const limpo = t.replace(/[^\d,.-]/g, "").replace(/\./g, "").replace(",", ".");
+  const n = Number(limpo);
+  return Number.isFinite(n) ? n : 0;
+}
+
+type Sessao = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * Cria a linha da Proposta Comercial e devolve o numero (o banco numera, por
+ * tenant). Aplica a regra de preco: fora o admin, mensalidade >= base do plano
+ * (ou o desconto aprovado para este negocio) e setup >= R$ 500 (ou o aprovado).
+ * Se o campo "Proposta nº" ficou vazio ou com o exemplo do modelo, ele recebe
+ * o numero oficial.
+ */
+async function registrarPropostaComercial(
+  supabase: Sessao,
+  usuarioId: string,
+  negocio: { id: string; tenant_id: string | null },
+  valores: Valores,
+  planoId: string | undefined,
+): Promise<{ id: string; numero: string } | { erro: string; status: number }> {
+  if (!planoId) return { erro: "Escolha o plano da proposta.", status: 400 };
+  const [{ data: plano }, { data: usuario }] = await Promise.all([
+    supabase.from("planos").select("*").eq("id", planoId).single(),
+    supabase.from("usuarios").select("role").eq("id", usuarioId).single(),
+  ]);
+  if (!plano) return { erro: "Plano não encontrado.", status: 404 };
+  const isAdmin = usuario?.role === "admin";
+
+  const mensal = dinheiroDoTexto(String(valores.mensalidade_valor ?? ""));
+  const setup = dinheiroDoTexto(String(valores.setup_valor ?? ""));
+  const base = Number(plano.valor_plataforma_base) + Number(plano.valor_uso_base);
+  let pisoMensal = base;
+  let pisoSetup = 500;
+  if (!isAdmin) {
+    const { data: aprovacao } = await supabase
+      .from("solicitacoes_desconto")
+      .select("valor_mensal_solicitado, valor_setup_solicitado")
+      .eq("negocio_id", negocio.id)
+      .eq("status", "aprovado")
+      .order("decidido_em", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (aprovacao) {
+      pisoMensal = Math.min(pisoMensal, Number(aprovacao.valor_mensal_solicitado));
+      pisoSetup = Math.min(pisoSetup, Number(aprovacao.valor_setup_solicitado));
+    }
+    const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    if (mensal < pisoMensal - 0.001) {
+      return {
+        erro: `A mensalidade mínima para este negócio é ${brl(pisoMensal)}. Para cobrar menos, peça aprovação de desconto.`,
+        status: 422,
+      };
+    }
+    if (setup < pisoSetup - 0.001) {
+      return {
+        erro: `O setup mínimo para este negócio é ${brl(pisoSetup)}. Para cobrar menos, peça aprovação de desconto.`,
+        status: 422,
+      };
+    }
+  }
+
+  const meses = Number(String(valores.duracao_contrato ?? "").replace(/\D/g, "")) || 12;
+  const { data: proposta, error } = await supabase
+    .from("propostas")
+    .insert({
+      tenant_id: negocio.tenant_id,
+      negocio_id: negocio.id,
+      plano_id: plano.id,
+      gerado_por: usuarioId,
+      documento: "proposta",
+      status: "rascunho",
+      prazo_contrato_meses: meses,
+      valor_plataforma: mensal,
+      valor_uso: 0,
+      valor_setup_plataforma: setup,
+      valor_setup_erp: 0,
+      valor_setup_catalogo: 0,
+      valor_excedente_pedido: dinheiroDoTexto(String(valores.excedente_valor ?? "")) || Number(plano.valor_excedente_pedido),
+      valor_plataforma_base_snapshot: isAdmin ? 0 : Math.min(Number(plano.valor_plataforma_base), pisoMensal),
+      valor_uso_base_snapshot: isAdmin ? 0 : Number(plano.valor_uso_base),
+      forma_pagamento: String(valores.forma_pagamento || "") || null,
+      campos_documento: valores,
+    })
+    .select("id, numero")
+    .single();
+  if (error || !proposta) return { erro: error?.message || "Falha ao registrar a proposta.", status: 500 };
+
+  const numeroDigitado = String(valores.proposta_numero ?? "").trim();
+  if (!numeroDigitado || /^0+\//.test(numeroDigitado)) valores.proposta_numero = proposta.numero;
+  return { id: proposta.id, numero: proposta.numero };
 }

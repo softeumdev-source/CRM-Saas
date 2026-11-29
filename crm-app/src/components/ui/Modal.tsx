@@ -33,7 +33,7 @@ export function Modal({
   aberto: boolean;
   aoFechar: () => void;
   titulo: string;
-  largura?: "md" | "lg";
+  largura?: "md" | "lg" | "xl";
   children: React.ReactNode;
   rodape?: React.ReactNode;
 }) {
@@ -153,7 +153,7 @@ export function Modal({
           // O modal e a unica coisa que FLUTUA de verdade, entao e ele que leva
           // a sombra forte — cartao normal fica no fio (craft R10).
           "bg-superficie border border-fio shadow-flutuante",
-          largura === "lg" ? "max-w-2xl" : "max-w-lg",
+          largura === "xl" ? "max-w-4xl" : largura === "lg" ? "max-w-2xl" : "max-w-lg",
         ].join(" ")}
       >
         <div className="flex shrink-0 items-center justify-between gap-4 border-b border-fio px-5 py-4">

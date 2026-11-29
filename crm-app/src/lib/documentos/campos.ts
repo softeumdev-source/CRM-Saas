@@ -44,7 +44,7 @@ const MODULOS: DefinicaoCampo[] = [
 export const CAMPOS: Record<TipoDocumento, DefinicaoCampo[]> = {
   comercial: [
     { chave: "cliente", rotulo: "Preparada para", tipo: "texto", grupo: "Capa" },
-    { chave: "proposta_numero", rotulo: "Proposta nº", tipo: "texto", grupo: "Capa" },
+    { chave: "proposta_numero", rotulo: "Proposta nº", tipo: "texto", grupo: "Capa", dica: "Em branco: o sistema numera" },
     { chave: "data", rotulo: "Data", tipo: "texto", grupo: "Capa" },
     { chave: "validade_capa", rotulo: "Válida até", tipo: "texto", grupo: "Capa" },
     ...MODULOS,
@@ -157,7 +157,13 @@ export type PropostaDeReferencia = {
   valor_excedente_pedido: number | null;
   prazo_contrato_meses: number | null;
   plano?: Plano | null;
+  /** Os campos exatos da Proposta Comercial gerada (modelo novo). */
+  campos_documento?: unknown;
+  criado_em?: string | null;
 };
+
+/** "R$ 1.890,00" -> "1.890,00" (o contrato ja escreve o "R$" no texto). */
+const semCifrao = (t: unknown) => String(t ?? "").replace(/^\s*R\$\s*/i, "").trim();
 
 export function valoresIniciais(
   tipo: TipoDocumento,
@@ -186,13 +192,27 @@ export function valoresIniciais(
   const excedente = proposta?.valor_excedente_pedido ?? plano?.valor_excedente_pedido ?? 0;
   const franquia = plano?.franquia_pedidos ? plano.franquia_pedidos.toLocaleString("pt-BR") : "";
   const meses = proposta?.prazo_contrato_meses || 12;
-  const ano = new Date().getFullYear();
   const numero = proposta?.numero || "";
 
   if (tipo === "comercial") {
+    // Revisao de proposta: parte da ultima Proposta Comercial gerada (modulos,
+    // valores, ERP, condicoes), com datas e numero novos.
+    const anterior = (proposta?.campos_documento && typeof proposta.campos_documento === "object"
+      ? proposta.campos_documento
+      : null) as Valores | null;
+    if (anterior) {
+      return {
+        ...anterior,
+        cliente: empresa,
+        proposta_numero: "",
+        data: data(new Date()),
+        validade_capa: data(emDias(30)),
+        validade: data(emDias(30)),
+      };
+    }
     return {
       cliente: empresa,
-      proposta_numero: numero || `000/${ano}`,
+      proposta_numero: "",
       data: data(new Date()),
       validade_capa: data(emDias(30)),
       modulo_email: true,
@@ -215,9 +235,37 @@ export function valoresIniciais(
   if (tipo === "tecnica") return { empresa };
   if (tipo === "apresentacao") return {};
 
+  // O CONTRATO SAI DA PROPOSTA COMERCIAL ACEITA: modulos, valores, ERP e
+  // condicoes vem dos campos exatos da ultima Proposta Comercial gerada.
+  const pc = (proposta?.campos_documento && typeof proposta.campos_documento === "object"
+    ? proposta.campos_documento
+    : null) as Valores | null;
   const representante = contato?.nome || "";
   const cargo = contato?.cargo || "";
   const cidadeUf = [contato?.cidade, contato?.estado].filter(Boolean).join("/");
+  const iaContratado = pc ? pc.vendedor_ia === true : false;
+  const daProposta: Valores = pc
+    ? {
+        modulo_email: pc.modulo_email === true,
+        modulo_whatsapp: pc.modulo_whatsapp === true,
+        vendedor_ia: iaContratado,
+        setup_valor: semCifrao(pc.setup_valor) || dinheiro(setup),
+        setup_condicao: String(pc.setup_pagamento || "única").toLowerCase(),
+        mensalidade_valor: semCifrao(pc.mensalidade_valor) || dinheiro(mensal),
+        franquia: String(pc.pedidos_incluidos || franquia),
+        excedente_valor: semCifrao(pc.excedente_valor) || dinheiro(excedente),
+        ia_valor: iaContratado ? semCifrao(pc.vendedor_ia_valor) || "0,00" : "0,00",
+        ia_situacao: iaContratado ? "contratado" : "não contratado",
+        ia_inicio_cobranca: iaContratado ? "junto com a mensalidade" : "Não se aplica",
+        inicio_cobranca_mensal: pc.primeira_mensalidade ? `a partir de ${String(pc.primeira_mensalidade)}` : "assinatura",
+        forma_pagamento: String(pc.forma_pagamento || "boleto").toLowerCase(),
+        prazo_inicial: String(pc.duracao_contrato || `${meses} meses`),
+        erp_versao: String(pc.erp_cliente || ""),
+        condicoes_especiais: String(pc.observacoes || "").trim() || "Não há",
+        tecnica_data: String(pc.data || data(new Date())),
+      }
+    : {};
+
   return {
     cliente_razao: empresa,
     cliente_cnpj: contato?.cnpj || "",
@@ -274,10 +322,14 @@ export function valoresIniciais(
     testemunha1_cpf: "",
     testemunha2_nome: "",
     testemunha2_cpf: "",
+    ...daProposta,
   };
 }
 
 /** Campos de texto que ficaram vazios: o formulario avisa antes de gerar. */
 export function camposVazios(tipo: TipoDocumento, valores: Valores): DefinicaoCampo[] {
-  return CAMPOS[tipo].filter((c) => c.tipo !== "marcar" && !String(valores[c.chave] ?? "").trim());
+  // O numero da proposta em branco nao e falta: o sistema numera ao gerar.
+  return CAMPOS[tipo].filter(
+    (c) => c.tipo !== "marcar" && c.chave !== "proposta_numero" && !String(valores[c.chave] ?? "").trim(),
+  );
 }
