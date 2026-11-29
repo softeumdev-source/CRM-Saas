@@ -80,22 +80,44 @@ export function Navbar({ usuario, estado }: { usuario: UsuarioComTenant; estado?
 
   // Os números do menu, como no Softeum CRM: propostas em aberto e contratos
   // esperando assinatura. Só contagem (`head: true`): o menu está em toda tela.
-  const [contagens, setContagens] = useState({ propostas: 0, assinaturas: 0 });
+  const [contagens, setContagens] = useState({ propostas: 0, assinaturas: 0, respostas: 0, reunioesHoje: 0 });
   const carregarContagens = useCallback(async () => {
     const supabase = createClient();
-    const [{ count: propostas }, { count: assinaturas }] = await Promise.all([
+    const inicioDoDia = new Date();
+    inicioDoDia.setHours(0, 0, 0, 0);
+    const fimDoDia = new Date(inicioDoDia.getTime() + 86_400_000);
+    const [{ count: propostas }, { count: assinaturas }, { count: respostas }, { count: reunioesHoje }] = await Promise.all([
       supabase
         .from("propostas")
         .select("id", { count: "exact", head: true })
         .eq("documento", "proposta")
         .in("status", ["rascunho", "enviada"]),
       supabase.from("envelopes").select("id", { count: "exact", head: true }).in("status", ["enviado", "aguardando"]),
+      // Clientes que responderam e ninguém leu ainda (o mesmo selo verde do card).
+      supabase
+        .from("negocios")
+        .select("id", { count: "exact", head: true })
+        .is("ganho", null)
+        .gt("respostas_nao_lidas", 0),
+      // Reuniões e demonstrações marcadas para hoje, ainda não feitas.
+      supabase
+        .from("atividades")
+        .select("id", { count: "exact", head: true })
+        .in("tipo", ["reuniao", "demo"])
+        .eq("concluida", false)
+        .gte("data_agendada", inicioDoDia.toISOString())
+        .lt("data_agendada", fimDoDia.toISOString()),
     ]);
-    setContagens({ propostas: propostas ?? 0, assinaturas: assinaturas ?? 0 });
+    setContagens({
+      propostas: propostas ?? 0,
+      assinaturas: assinaturas ?? 0,
+      respostas: respostas ?? 0,
+      reunioesHoje: reunioesHoje ?? 0,
+    });
   }, []);
   useSincronizacao(carregarContagens, {
     canal: "menu-contagens",
-    tabelas: [{ tabela: "propostas" }, { tabela: "envelopes" }],
+    tabelas: [{ tabela: "propostas" }, { tabela: "envelopes" }, { tabela: "negocios" }, { tabela: "atividades" }],
     intervaloMs: 60_000,
     carregarAoMontar: true,
   });
@@ -133,8 +155,8 @@ export function Navbar({ usuario, estado }: { usuario: UsuarioComTenant; estado?
   // A ordem do Softeum CRM: Funil de vendas, Agenda, Prospecção.
   const links: { href: string; label: string; icon: typeof Kanban; contador?: number; neutro?: boolean; grupo?: boolean }[] = [
     { href: "/inicio", label: "Início", icon: Home },
-    { href: "/", label: "Funil de vendas", icon: Kanban },
-    { href: "/agenda", label: "Agenda", icon: CalendarClock },
+    { href: "/", label: "Funil de vendas", icon: Kanban, contador: contagens.respostas },
+    { href: "/agenda", label: "Agenda", icon: CalendarClock, contador: contagens.reunioesHoje, neutro: true },
   ];
   // O board do SDR so aparece para quem opera ele. Um vendedor que abrisse
   // /sdr veria um board vazio, porque a RLS nao lhe mostra lead nenhum de la.
