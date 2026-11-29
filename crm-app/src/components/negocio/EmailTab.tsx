@@ -9,7 +9,7 @@ import { agruparEmThreads, quandoAconteceu, separarCitacao, trecho, type Thread 
 import type { Mensagem } from "@/lib/cadencia";
 import type { NegocioComRelacoes } from "@/lib/types";
 import type { Tables } from "@/lib/supabase/types";
-import { Alerta, Botao, Modal, Ponto, Selo, Vazio } from "@/components/ui";
+import { Alerta, Botao, Ponto, Selo, Vazio } from "@/components/ui";
 import { ListaDeAnexos } from "@/components/negocio/ListaDeAnexos";
 import { CompositorDeEmail } from "@/components/negocio/CompositorDeEmail";
 
@@ -485,7 +485,14 @@ function MensagemDeEmail({
   );
 }
 
-/** O layout "E-mail e proposta" do Softeum CRM. Ver `EmailTab`. */
+/**
+ * O layout "E-mail e proposta" do Softeum CRM. Ver `EmailTab`.
+ *
+ * Nada abre por cima: clicar numa conversa em "E-mails trocados" a mostra na
+ * coluna principal, com o compositor logo abaixo respondendo NAQUELA conversa
+ * (com anexos). "Novo e-mail" volta ao compositor em branco, que abre uma
+ * conversa nova com o assunto que a pessoa escrever.
+ */
 function EmailEProposta({
   negocio,
   threads,
@@ -507,16 +514,55 @@ function EmailEProposta({
   aoEnviado: () => void;
   acoesRapidas: ReactNode;
 }) {
-  const [aberta, setAberta] = useState<Thread | null>(null);
+  const [abertaId, setAbertaId] = useState<string | null>(null);
+  // Pela chave, e nao pelo objeto: a lista recarrega em tempo real e a
+  // conversa aberta tem de trazer a resposta que acabou de chegar.
+  const aberta = threads.find((t) => t.id === abertaId) ?? null;
   const contato = negocio.contato?.nome || negocio.contato?.email || "o cliente";
-  // A conversa mais recente e a que o proximo e-mail continua (o servidor
-  // escolhe a mesma).
-  const assuntoDaConversa = threads[0]?.assunto ?? null;
+  const threadExterno = aberta?.mensagens.find((m) => m.thread_externo)?.thread_externo ?? null;
 
   return (
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-      <div className="min-w-0">
-        <CompositorDeEmail negocio={negocio} aoEnviado={aoEnviado} cartao assuntoDaConversa={assuntoDaConversa} />
+      <div className="min-w-0 space-y-4">
+        {aberta && (
+          <section className="overflow-hidden rounded-2xl border border-fio bg-superficie shadow-cartao">
+            <div className="flex items-start gap-3 border-b border-fio px-5 py-4">
+              <div className="min-w-0 flex-1">
+                <h2 className="text-corpo-lg font-semibold text-tinta">{aberta.assunto || "(sem assunto)"}</h2>
+                <p className="mt-0.5 text-rotulo text-tinta-suave">
+                  {aberta.mensagens.length} {aberta.mensagens.length === 1 ? "mensagem" : "mensagens"} ·{" "}
+                  {negocio.contato?.email || "sem e-mail no contato"}
+                </p>
+              </div>
+              <Botao tamanho="sm" icone={ArrowLeft} onClick={() => setAbertaId(null)}>
+                Novo e-mail
+              </Botao>
+            </div>
+            <div className="max-h-[60vh] overflow-y-auto px-5">
+              {aberta.mensagens.map((m, i) => (
+                <MensagemDeEmail
+                  key={m.id}
+                  mensagem={m}
+                  anexos={anexosPorMensagem.get(m.id) || []}
+                  contato={contato}
+                  abertaPorPadrao={i === aberta.mensagens.length - 1}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* `key` troca o compositor ao trocar de conversa: o rascunho de uma
+            resposta nao pode vazar para outra conversa. */}
+        <CompositorDeEmail
+          key={aberta?.id ?? "novo"}
+          negocio={negocio}
+          aoEnviado={aoEnviado}
+          cartao
+          assuntoDaConversa={aberta?.assunto ?? null}
+          threadExterno={threadExterno}
+          novaConversa={!aberta}
+        />
       </div>
 
       <div className="space-y-4">
@@ -534,27 +580,33 @@ function EmailEProposta({
           ) : threads.length === 0 ? (
             <p className="px-4 py-3 text-rotulo text-tinta-suave">Nenhum e-mail ainda.</p>
           ) : (
-            <ul className="max-h-96 overflow-y-auto p-1.5">
+            <ul className="max-h-[28rem] overflow-y-auto p-1.5">
               {threads.map((t) => {
                 const ultima = t.mensagens[t.mensagens.length - 1];
                 const entrada = ultima?.direcao === "entrada";
+                const ativa = t.id === abertaId;
                 return (
                   <li key={t.id}>
                     <button
                       type="button"
-                      onClick={() => setAberta(t)}
-                      className={`foco block w-full rounded-xl px-2.5 py-2 text-left transition-colors duration-150 ease-out hover:bg-recuo ${
-                        entrada ? "bg-ok-fraco" : ""
+                      onClick={() => setAbertaId(t.id)}
+                      aria-current={ativa ? "true" : undefined}
+                      className={`foco block w-full rounded-xl px-2.5 py-2 text-left transition-colors duration-150 ease-out ${
+                        ativa ? "bg-acento-fraco" : entrada ? "bg-ok-fraco hover:bg-recuo" : "hover:bg-recuo"
                       }`}
                     >
-                      <span className="block truncate text-rotulo font-semibold text-tinta">
-                        {entrada ? "↙ " : "↗ "}
-                        {t.assunto || "(sem assunto)"}
+                      <span className="flex items-center gap-1.5 text-rotulo font-semibold text-tinta">
+                        <span className="truncate">
+                          {entrada ? "↙ " : "↗ "}
+                          {t.assunto || "(sem assunto)"}
+                        </span>
+                        {t.mensagens.some((m) => anexosPorMensagem.has(m.id)) && (
+                          <Paperclip className="h-3 w-3 shrink-0 text-tinta-suave" aria-label="com anexo" />
+                        )}
                       </span>
                       <span className="block truncate text-rotulo text-tinta-suave">
                         {t.mensagens.length} {t.mensagens.length === 1 ? "mensagem" : "mensagens"}
                         {ultima ? ` · ${formatarDataHora(new Date(quandoAconteceu(ultima)).toISOString())}` : ""}
-                        {t.mensagens.some((m) => anexosPorMensagem.has(m.id)) ? " · com anexo" : ""}
                       </span>
                     </button>
                   </li>
@@ -571,22 +623,6 @@ function EmailEProposta({
           )}
         </section>
       </div>
-
-      <Modal aberto={!!aberta} aoFechar={() => setAberta(null)} titulo={aberta?.assunto || "(sem assunto)"} largura="lg">
-        {aberta && (
-          <div>
-            {aberta.mensagens.map((m, i) => (
-              <MensagemDeEmail
-                key={m.id}
-                mensagem={m}
-                anexos={anexosPorMensagem.get(m.id) || []}
-                contato={contato}
-                abertaPorPadrao={i === aberta.mensagens.length - 1}
-              />
-            ))}
-          </div>
-        )}
-      </Modal>
     </div>
   );
 }

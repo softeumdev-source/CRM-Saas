@@ -46,6 +46,14 @@ type Corpo = {
   texto?: string;
   chave?: string;
   assunto?: string;
+  /**
+   * A conversa a responder (`thread_externo`), quando a pessoa abriu uma
+   * conversa especifica em "E-mails trocados". Sem isto, a resposta segue na
+   * conversa mais recente do negocio, como antes.
+   */
+  threadExterno?: string;
+  /** `true` = e-mail novo, em conversa nova, mesmo havendo conversas antigas. */
+  novaConversa?: boolean;
   anexoIds?: string[];
   propostaId?: string;
   /** Quais PDFs da proposta anexar. */
@@ -241,7 +249,30 @@ export async function POST(request: Request) {
   // 5. A THREAD. Sem ela o e-mail chega como conversa nova na caixa do
   //    cliente, mesmo saindo do mesmo endereço.
   // ------------------------------------------------------------------
-  const contexto = (await threadsDosNegocios(sessao, [negocio.id])).get(negocio.id) || null;
+  let contexto = corpo.novaConversa
+    ? null
+    : (await threadsDosNegocios(sessao, [negocio.id])).get(negocio.id) || null;
+  if (corpo.threadExterno && !corpo.novaConversa) {
+    // A conversa que a pessoa abriu. So do proprio negocio: o id vem do
+    // cliente e nao pode servir para responder a thread de outro.
+    const { data: daThread } = await sessao
+      .from("mensagens")
+      .select("thread_externo, message_id_externo, in_reply_to, assunto")
+      .eq("negocio_id", negocio.id)
+      .eq("canal", "email")
+      .eq("thread_externo", corpo.threadExterno)
+      .order("criado_em", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (daThread?.thread_externo) {
+      contexto = {
+        threadId: daThread.thread_externo,
+        emRespostaA: daThread.message_id_externo,
+        referencias: [daThread.in_reply_to, daThread.message_id_externo].filter((x): x is string => !!x),
+        assunto: daThread.assunto,
+      };
+    }
+  }
   const assunto = assuntoDeResposta(
     contexto?.assunto ?? corpo.assunto,
     negocio.titulo || "Contato da Softeum",

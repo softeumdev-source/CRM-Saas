@@ -35,6 +35,8 @@ export function CompositorDeEmail({
   aoEnviado,
   cartao = false,
   assuntoDaConversa = null,
+  threadExterno = null,
+  novaConversa = false,
 }: {
   negocio: NegocioComRelacoes;
   aoEnviado: () => void;
@@ -50,6 +52,10 @@ export function CompositorDeEmail({
    * so mostra qual e; sem ela, quem escreve escolhe o assunto.
    */
   assuntoDaConversa?: string | null;
+  /** Responder nesta conversa (a que a pessoa abriu em "E-mails trocados"). */
+  threadExterno?: string | null;
+  /** E-mail novo, em conversa nova: o Assunto e livre. */
+  novaConversa?: boolean;
 }) {
   const [rascunho, setRascunho] = useState("");
   const [assunto, setAssunto] = useState("");
@@ -156,6 +162,8 @@ export function CompositorDeEmail({
           chave: chave.current,
           anexoIds: anexos.map((a) => a.id),
           ...(assunto.trim() ? { assunto: assunto.trim() } : {}),
+          ...(threadExterno ? { threadExterno } : {}),
+          ...(novaConversa ? { novaConversa: true } : {}),
           ...(proposta && partes.length > 0
             ? { propostaId: proposta.id, propostaPartes: partes }
             : {}),
@@ -181,7 +189,7 @@ export function CompositorDeEmail({
     } finally {
       setEnviando(false);
     }
-  }, [negocio.id, rascunho, assunto, anexos, proposta, partes, aoEnviado]);
+  }, [negocio.id, rascunho, assunto, threadExterno, novaConversa, anexos, proposta, partes, aoEnviado]);
 
   if (!destino) {
     return (
@@ -208,7 +216,7 @@ export function CompositorDeEmail({
         </div>
         <label className={linha}>
           <span className="w-16 shrink-0 text-rotulo text-tinta-suave">Assunto</span>
-          {assuntoDaConversa ? (
+          {assuntoDaConversa && !novaConversa ? (
             <span className="truncate py-3 text-corpo text-tinta" title="O e-mail continua a conversa que já existe">
               Re: {assuntoDaConversa.replace(/^re:\s*/i, "")}
             </span>
@@ -219,7 +227,7 @@ export function CompositorDeEmail({
                 setAssunto(e.target.value);
                 chave.current = null;
               }}
-              placeholder={negocio.titulo || "Assunto do e-mail"}
+              placeholder={novaConversa ? "Assunto do e-mail" : negocio.titulo || "Assunto do e-mail"}
               disabled={enviando}
               className="min-w-0 flex-1 bg-transparent py-3 text-corpo text-tinta outline-none placeholder:text-tinta-fraca"
             />

@@ -171,57 +171,47 @@ export function KanbanBoard({
                * abaixo do cabeçalho; a superfície é `bg-recuo`, que é o degrau
                * certo para o cartão branco ficar por cima.
                */
-              className={`w-72 sm:w-80 shrink-0 flex flex-col rounded-2xl border p-3.5 h-full max-h-full transition-colors duration-150 ease-out ${
+              className={`w-72 sm:w-85 shrink-0 flex flex-col rounded-xl border h-full max-h-full transition-colors duration-150 ease-out ${
                 alvo ? "border-acento bg-acento-fraco" : "border-fio bg-recuo"
               }`}
             >
-              <div className="mb-3 pb-2.5 border-b-2" style={{ borderColor: cor }}>
-                <div className="flex items-center justify-between gap-2 mb-1">
-                  <div className="flex items-center gap-2 min-w-0">
-                    {/* O ponto nunca é a única informação: o nome da etapa está
-                        do lado, que é a regra do `DESIGN.md`. */}
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-full"
-                      style={{ background: cor }}
-                      aria-hidden
-                    />
-                    <h2 className="font-medium text-corpo text-tinta truncate">{coluna.nome}</h2>
-                    <span
-                      className="shrink-0 rounded-full border border-fio bg-superficie px-2 py-0.5 text-rotulo font-medium text-tinta tabular"
-                      title={
-                        filtrando
-                          ? `${cards.length} de ${carregados} carregados (${total} no total)`
-                          : faltam > 0
-                            ? `${carregados} carregados de ${total}`
-                            : undefined
-                      }
-                    >
-                      {filtrando ? cards.length : faltam > 0 ? `${carregados}/${total}` : total}
-                    </span>
-                  </div>
-                  {coluna.criarEm && (
-                    <button
-                      onClick={() => onNovoNegocio(coluna.criarEm!)}
-                      className="foco shrink-0 rounded-lg p-1.5 text-tinta-fraca transition-colors duration-150 ease-out hover:bg-superficie hover:text-tinta pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-                      title={`Adicionar negócio em ${coluna.nome}`}
-                    >
-                      <Plus className="h-4 w-4" />
-                    </button>
-                  )}
-                </div>
-                <div className="flex items-center justify-between text-rotulo text-tinta-suave">
-                  <span>{variante === "sdr" ? "Em cadência:" : "Valor na etapa:"}</span>
-                  <span className="font-semibold text-tinta tabular">
-                    {variante === "sdr"
-                      ? `${emCadencia} de ${cards.length}`
-                      : formatarMoeda(totalValor)}
+              {/* O cabecalho da coluna do Softeum CRM: a etapa numa pilula com
+                  a cor dela, a contagem a direita e o total embaixo. */}
+              <div className="border-b border-fio px-3 py-2.5">
+                <div className="flex items-center gap-2">
+                  <span
+                    className="inline-flex min-w-0 items-center gap-1.5 rounded-md px-2.5 py-1 text-rotulo font-semibold"
+                    style={{ background: `color-mix(in srgb, ${cor} 14%, transparent)`, color: cor }}
+                  >
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: cor }} aria-hidden />
+                    <h2 className="truncate">{coluna.nome}</h2>
+                  </span>
+                  <span
+                    className="ml-auto shrink-0 rounded-md border border-fio bg-superficie px-2 text-rotulo font-semibold text-tinta-suave tabular"
+                    title={
+                      filtrando
+                        ? `${cards.length} de ${carregados} carregados (${total} no total)`
+                        : faltam > 0
+                          ? `${carregados} carregados de ${total}`
+                          : undefined
+                    }
+                  >
+                    {filtrando ? cards.length : faltam > 0 ? `${carregados}/${total}` : total}
                   </span>
                 </div>
-                {cards.length > 0 && (
-                  <div className="flex items-center gap-3 mt-1.5 text-rotulo font-medium">
-                    <span className="flex items-center gap-1 text-ok" title="Negócios com atividade registrada hoje">
-                      <CheckCircle2 className="h-3 w-3" /> {trabalhadosHoje} hoje
-                    </span>
+                <div className="mt-1.5 flex items-center justify-between text-rotulo text-tinta-suave">
+                  <span>{variante === "sdr" ? "Em cadência" : "Total mensal"}</span>
+                  <b className="font-semibold text-tinta tabular">
+                    {variante === "sdr" ? `${emCadencia} de ${cards.length}` : formatarMoeda(totalValor)}
+                  </b>
+                </div>
+                {cards.length > 0 && (trabalhadosHoje > 0 || atrasados > 0) && (
+                  <div className="mt-1 flex items-center gap-3 text-rotulo">
+                    {trabalhadosHoje > 0 && (
+                      <span className="flex items-center gap-1 text-ok" title="Negócios com atividade registrada hoje">
+                        <CheckCircle2 className="h-3 w-3" /> {trabalhadosHoje} hoje
+                      </span>
+                    )}
                     {atrasados > 0 && (
                       <span className="flex items-center gap-1 text-risco" title="Negócios com próximo passo atrasado">
                         <AlertTriangle className="h-3 w-3" /> {atrasados} atrasado{atrasados > 1 ? "s" : ""}
@@ -231,7 +221,7 @@ export function KanbanBoard({
                 )}
               </div>
 
-              <div className="flex-1 min-h-0 space-y-3 overflow-y-auto pr-1">
+              <div className="flex-1 min-h-20 space-y-2.5 overflow-y-auto p-2.5">
                 {cards.length === 0 ? (
                   <div className="h-32 border-2 border-dashed border-fio rounded-xl flex flex-col items-center justify-center p-4 text-center">
                     <Layers className="h-6 w-6 text-tinta-fraca mb-1" />
@@ -296,6 +286,14 @@ export function KanbanBoard({
                   </button>
                 )}
               </div>
+              {coluna.criarEm && (
+                <button
+                  onClick={() => onNovoNegocio(coluna.criarEm!)}
+                  className="foco mx-2.5 mb-2.5 flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-fio-forte py-2 text-rotulo font-semibold text-tinta-suave transition-colors duration-150 ease-out hover:border-acento hover:text-acento pointer-coarse:min-h-11"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden /> {variante === "sdr" ? "Adicionar lead" : "Adicionar negócio"}
+                </button>
+              )}
             </div>
           );
         })}

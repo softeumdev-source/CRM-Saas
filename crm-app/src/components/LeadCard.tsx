@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { linkDoWhatsapp } from "@/lib/contato";
 import {
   AlertTriangle,
-  Bell,
   CalendarClock,
-  ChevronRight,
   CircleAlert,
   Clock,
   Mail,
@@ -15,7 +15,7 @@ import type { NegocioComRelacoes } from "@/lib/types";
 import { temPendencia } from "@/lib/board";
 import type { ResumoCadencia, ResumoDeAprovacao } from "@/lib/board";
 import { formatarMoeda, iniciais } from "@/lib/types";
-import { Ponto, Selo } from "@/components/ui";
+import { Selo } from "@/components/ui";
 import {
   descreverPrazo,
   diasSemContato,
@@ -135,269 +135,244 @@ export function LeadCard({
       ? "Nenhuma atividade registrada"
       : `${dias} ${dias === 1 ? "dia" : "dias"} sem contato`;
 
-  // Uma resposta nao lida manda no card: e a coisa mais urgente que pode
-  // acontecer com um lead, e ganha do atraso e do "trabalhado hoje".
-  //
-  // O CARD DE RESPOSTA TROCA A SUPERFICIE, e nao so a borda. Um fio de 1px
-  // colorido em volta de um card de 300px nao se ve de longe: com o board
-  // desfocado, os 25 cards liam todos igual, que e a monotonia do craft R4. O
-  // unico estado em que alguem esta esperando do outro lado ganha um fundo
-  // tingido e passa a ser achavel de relance.
-  //
-  // Trocar, e nao EMPILHAR: nos outros estados a superficie continua neutra e
-  // quem fala e a borda. Fundo tingido + fio forte + sombra no mesmo elemento e
-  // o que o craft R10 proibe.
-  const borda = respondeu
-    ? "border-info bg-info-fraco hover:border-info"
-    : temAlgoPendente
-      ? "border-alerta bg-superficie hover:border-alerta"
-      : comAtividadeHoje
-        ? "border-ok/40 bg-superficie hover:border-ok"
-        : proximaAtrasada
-          ? "border-risco/40 bg-superficie hover:border-risco"
-          : "border-fio bg-superficie hover:border-fio-forte";
 
+  const router = useRouter();
+  const empresa = negocio.contato?.empresa || negocio.contato?.nome || negocio.titulo;
+  const linkWhats = linkDoWhatsapp(negocio.contato?.whatsapp || negocio.contato?.telefone);
+  const parado = comAtividadeHoje ? 0 : dias;
+  const tomParado = parado === null || parado >= 8 ? "risco" : parado >= 4 ? "alerta" : "neutro";
+  const abrir = () => router.push(destino);
+
+  // O CARD DO SOFTEUM CRM: faixa da etapa a esquerda, avatar colorido com as
+  // iniciais, empresa em destaque, o valor grande "por mes", os avisos em
+  // faixas e o rodape com os dias sem atividade e os atalhos de e-mail e
+  // WhatsApp. Os sinais que o card ja tinha (resposta, aprovacao, proximo
+  // passo, nutricao, cadencia) continuam, no desenho de faixa do Softeum.
   return (
-    <Link
-      href={destino}
-      // `prefetch={false}` não é micro-otimização: MEDIDO nos logs de produção,
-      // abrir o Kanban disparava 12 requisições a 8 páginas `/negocios/<id>`
-      // no MESMO segundo (02:04:27). O Next prefetcha todo `<Link>` que entra
-      // no viewport, e cada prefetch RENDERIZA a página inteira do negócio no
-      // servidor — com as consultas dela, atravessando até o banco.
-      //
-      // Num board de 25 cards isso é o trabalho de 25 páginas para abrir uma. A
-      // navegação real (o clique) continua rápida: o que se perde é o palpite
-      // de que a pessoa vai abrir justamente aquele card.
-      prefetch={false}
+    <div
+      role="link"
+      tabIndex={0}
+      aria-label={`Abrir ${empresa}`}
+      onClick={abrir}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && e.target === e.currentTarget) abrir();
+      }}
       className={[
-        "foco group block rounded-xl border border-l-4 p-3.5 shadow-cartao",
+        "foco group block cursor-pointer rounded-xl border border-l-4 bg-superficie",
         "transition-[border-color,transform] duration-150 ease-out hover:-translate-y-px",
-        borda,
+        respondeu ? "border-ok/55" : "border-fio hover:border-fio-forte",
       ].join(" ")}
-      // So a esquerda: as outras tres bordas continuam dizendo o ESTADO
-      // (respondeu, pendente, atrasado); a faixa diz ONDE o card esta.
-      style={corDaEtapa ? { borderLeftColor: corDaEtapa } : undefined}
+      style={{ borderLeftColor: corDaEtapa || negocio.etapa?.cor || "var(--cor-fio-forte)" }}
     >
-      <div className="mb-2 flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex items-center gap-1.5">
-            <Ponto
-              tom={comAtividadeHoje ? "ok" : dias === null || dias >= 7 ? "alerta" : "neutro"}
-            />
-            <h3 className="line-clamp-1 text-corpo font-medium text-tinta">
-              {negocio.contato?.empresa || negocio.contato?.nome || negocio.titulo}
-            </h3>
-            {proxima && (
-              <Bell
-                className={`h-3.5 w-3.5 shrink-0 ${proximaAtrasada ? "text-risco" : "text-acento"}`}
-                aria-hidden
-              />
-            )}
-          </div>
-          {negocio.contato?.nome ? (
-            <p className="mt-0.5 line-clamp-1 pl-3.5 text-rotulo text-tinta-suave">
-              {negocio.contato.nome}
-              {negocio.contato.cargo ? ` · ${negocio.contato.cargo}` : ""}
-            </p>
-          ) : null}
+      <div className="flex items-center gap-3 px-4 pt-4">
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] text-rotulo font-semibold text-white"
+          style={{ background: corDoAvatar(empresa) }}
+          aria-hidden
+        >
+          {iniciais(empresa || "?")}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-corpo-lg font-semibold leading-tight text-tinta">{empresa}</h3>
+          <p className="truncate text-rotulo text-tinta-suave">
+            {negocio.contato?.nome
+              ? `${negocio.contato.nome}${negocio.contato.cargo ? ` · ${negocio.contato.cargo}` : ""}`
+              : "Sem contato"}
+          </p>
         </div>
-
-        {/* O selo de prioridade e o menu dividem o canto superior direito. O
-            menu vem por ultimo — e a acao, e fica na quina, onde o polegar
-            alcanca. "baixa" nao aparece: um selo cinza em todo card era parte
-            do ruido que deixava o board denso. Alta e media continuam. */}
-        <div className="flex shrink-0 items-center gap-1">
-          {negocio.prioridade === "alta" || negocio.prioridade === "media" ? (
-            <Selo tom={negocio.prioridade === "alta" ? "risco" : "alerta"}>
-              {negocio.prioridade === "alta" ? "Alta" : "Média"}
-            </Selo>
-          ) : null}
+        <div className="shrink-0" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           {acoes}
         </div>
       </div>
 
-      <div className="space-y-1 pl-3.5">
-        {/* O sinal de resposta vem PRIMEIRO, acima de tudo. */}
-        {respondeu && (
-          <p className="flex items-center gap-1 text-rotulo font-medium text-info">
-            <IconeCanal className="h-3 w-3 shrink-0" aria-hidden />
-            {naoLidas === 1 ? "Respondeu" : `${naoLidas} respostas`}
-            {negocio.ultima_resposta_em ? ` · ${formatarDataHora(negocio.ultima_resposta_em)}` : ""}
-          </p>
-        )}
-
-        {/* Logo abaixo da resposta: é a segunda coisa mais urgente do card, e
-            a única que a pessoa resolve com um clique. Ficava invisível daqui —
-            só aparecia depois de abrir o negócio e ir até a aba certa. */}
-        {temAlgoPendente && (
-          <p className="flex items-center gap-1 text-rotulo font-medium text-alerta">
-            <IconePendente className="h-3 w-3 shrink-0" aria-hidden />
-            {textoPendente}
-          </p>
-        )}
-
-        <p className="flex items-center gap-1 text-rotulo text-tinta-suave">
-          <Clock className="h-3 w-3 shrink-0" aria-hidden /> {statusContato}
-        </p>
-
-        {proxima && (
-          <p
-            className={`flex items-center gap-1 text-rotulo ${proximaAtrasada ? "font-medium text-risco" : "text-tinta-suave"}`}
-            title={proxima.titulo || undefined}
-          >
-            <CalendarClock className="h-3 w-3 shrink-0" aria-hidden />
-            {proximaAtrasada ? "Atrasado: " : "Próximo: "}
-            {formatarDataHora(proxima.data_agendada)} ({descreverPrazo(proxima.data_agendada)})
-          </p>
-        )}
-
-        {/* Lead parado em nutricao TEM proximo passo: a data em que o sistema o
-            devolve. Sem isto ele aparecia como "sem proximo passo", em ambar,
-            como se estivesse esquecido — e e o contrario. */}
-        {emNutricao && negocio.retomar_em && (
-          <p className="flex items-center gap-1 text-rotulo text-tinta-suave">
-            <CalendarClock className="h-3 w-3 shrink-0" aria-hidden /> Volta em{" "}
-            {formatarDataHora(negocio.retomar_em)}
-          </p>
-        )}
-        {emNutricao && !negocio.retomar_em && (
-          <p className="flex items-center gap-1 text-rotulo font-medium text-alerta">
-            <CircleAlert className="h-3 w-3 shrink-0" aria-hidden /> Em nutrição sem data de retomada
-          </p>
-        )}
-        {/* No board do SDR este aviso nao vale: o bloco logo abaixo ja responde
-            a mesma pergunta com mais precisao — ou o trilho da cadencia (o
-            proximo passo EXISTE, e o proximo toque) ou "Fora de cadencia".
-            Deixar os dois punha dois ambares seguidos dizendo quase o mesmo. */}
-        {variante === "vendas" && !emNutricao && !proxima && !comAtividadeHoje && (
-          <p className="flex items-center gap-1 text-rotulo font-medium text-alerta">
-            <CircleAlert className="h-3 w-3 shrink-0" aria-hidden /> Sem próximo passo agendado
-          </p>
-        )}
-      </div>
-
-      {/* O bloco do meio e o que separa as duas variantes, e separa pela FORMA
-          antes do conteudo: faixa cheia de um lado, trilho de fios do outro.
-          E o que faz os dois boards se distinguirem de longe, borrados.
-
-          A faixa recua um degrau da superficie DO CARD — e num card de resposta
-          a superficie e o tingido, entao quem recua e o branco. Sem isto, um
-          `bg-recuo` cinza ficaria boiando sobre o azul palido. */}
       {variante === "vendas" ? (
-        <div
-          className={`my-3 flex items-center justify-between gap-2 rounded-xl px-3 py-2 ${
-            respondeu ? "bg-superficie" : "bg-recuo"
-          }`}
-        >
-          {/* Sem valor, a faixa NÃO grita "R$ 0,00".
-              O elemento mais forte do card era um zero — e zero aqui não é o
-              preço, é "ainda não foi precificado". A FAIXA fica, porque é ela
-              que distingue o card de vendas do card do SDR quando se olha o
-              board borrado; o que muda é o que ela diz. Mesmo raciocínio que já
-              tinha tirado o "R$ 0,00" da coluna do SDR.
-              E `font-medium`: o tamanho (`text-corpo-lg`) já dá o destaque, e o
-              DESIGN.md pede hierarquia por cor e tamanho antes de peso. */}
+        <div className="flex flex-wrap items-baseline gap-1.5 px-4 pt-3.5">
           {negocio.valor ? (
-            <span className="text-corpo-lg font-medium text-tinta tabular">
-              {formatarMoeda(negocio.valor)}
-            </span>
+            <>
+              <span className="text-titulo font-semibold text-tinta tabular">{formatarMoeda(negocio.valor)}</span>
+              <span className="text-rotulo text-tinta-suave">por mês</span>
+            </>
           ) : (
-            <span className="text-rotulo text-tinta-suave">Valor a definir</span>
+            <span className="text-corpo text-tinta-suave">Valor a definir</span>
           )}
-          {semCnpj && (
-            <Selo tom="alerta" icone={AlertTriangle}>
-              Falta CNPJ
-            </Selo>
-          )}
-        </div>
-      ) : cadencia ? (
-        <div className="my-3 space-y-1.5">
-          <div
-            className="flex items-center gap-1"
-            role="img"
-            aria-label={`${cadencia.nome}: passo ${cadencia.passoAtual} de ${totalDePassos}`}
-          >
-            {Array.from({ length: totalDePassos }, (_, i) => {
-              const ordem = i + 1;
-              return (
-                <span
-                  key={ordem}
-                  className={`h-1 flex-1 rounded-full ${
-                    ordem < cadencia.passoAtual
-                      ? "bg-acento"
-                      : ordem === cadencia.passoAtual
-                        ? "bg-acento/45"
-                        : "bg-fio-forte"
-                  }`}
-                />
-              );
-            })}
-          </div>
-          <p className="flex items-center gap-1 text-rotulo text-tinta-suave">
-            <IconeCadencia className="h-3 w-3 shrink-0" aria-hidden />
-            <span className="tabular">
-              Passo {cadencia.passoAtual} de {totalDePassos}
-            </span>
-            {/* O trilho passou a receber inscrição ENCERRADA também.
-                `buscarCadenciaDoBoard` trazia só `ativa` e `pausada`; agora traz
-                todas, porque a coluna "Cadência parada" precisa delas. Sem estes
-                rótulos o card diria "Passo 5 de 12" e mais nada — um lead que
-                respondeu e um que ainda vai receber o toque 5 ficariam
-                idênticos, que é justamente a diferença que faz a coluna
-                existir. */}
-            {cadencia.status === "pausada"
-              ? " · pausada"
-              : cadencia.status === "respondeu"
-                ? " · parou: o lead respondeu"
-                : cadencia.status === "concluida"
-                  ? " · sequência concluída"
-                  : cadencia.status === "cancelada"
-                    ? " · cancelada"
-                    : cadencia.proximoEnvioEm
-                      ? ` · ${descreverPrazo(cadencia.proximoEnvioEm)}`
-                      : ""}
-          </p>
+          <span className="ml-auto flex items-center gap-1">
+            {negocio.prioridade === "alta" || negocio.prioridade === "media" ? (
+              <Selo tom={negocio.prioridade === "alta" ? "risco" : "alerta"}>
+                {negocio.prioridade === "alta" ? "Alta" : "Média"}
+              </Selo>
+            ) : null}
+            {semCnpj && (
+              <Selo tom="alerta" icone={AlertTriangle}>
+                Falta CNPJ
+              </Selo>
+            )}
+          </span>
         </div>
       ) : (
-        <div className="my-3 space-y-1.5">
-          <div className="border-t border-dashed border-fio-forte" />
-          {/* Lead que ninguem esta tocando e o problema numero um de um SDR —
-              nao um espaco em branco. */}
-          <p className="flex items-center gap-1 text-rotulo font-medium text-alerta">
-            <CircleAlert className="h-3 w-3 shrink-0" aria-hidden /> Fora de cadência
-          </p>
-        </div>
+        (negocio.prioridade === "alta" || negocio.prioridade === "media") && (
+          <div className="px-4 pt-3">
+            <Selo tom={negocio.prioridade === "alta" ? "risco" : "alerta"}>
+              Prioridade {negocio.prioridade === "alta" ? "alta" : "média"}
+            </Selo>
+          </div>
+        )
       )}
 
-      <div className="flex items-center justify-between border-t border-fio pt-2.5">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span
-            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-acento-fraco text-rotulo font-medium text-acento"
-            aria-hidden
-          >
-            {negocio.responsavel ? iniciais(negocio.responsavel.nome) : "—"}
-          </span>
-          <span className="truncate text-rotulo text-tinta-suave">
-            {negocio.responsavel?.nome.split(" ")[0] || "Sem dono"}
-          </span>
-        </div>
-        <div className="flex items-center gap-1">
-          {/* A probabilidade e copiada da etapa em todo insert e em todo
-              movimento, e nunca editada por negocio — ou seja, todos os cards
-              de uma coluna mostravam o MESMO numero. No board do SDR ela nao
-              diz nada, entao sai. */}
-          {variante === "vendas" && (
-            <span className="text-rotulo text-tinta-fraca tabular">
-              {negocio.probabilidade ?? 0}%
-            </span>
-          )}
-          <ChevronRight
-            className="h-4 w-4 text-tinta-fraca transition-transform duration-150 ease-out group-hover:translate-x-0.5"
-            aria-hidden
-          />
-        </div>
+      <div className="flex flex-col gap-1.5 px-4 pt-3">
+        {respondeu && (
+          <Faixa tom="ok" icone={IconeCanal}>
+            <b className="font-semibold">{naoLidas === 1 ? "Cliente respondeu" : `${naoLidas} respostas`}</b>
+            {negocio.ultima_resposta_em ? ` · ${formatarDataHora(negocio.ultima_resposta_em)}` : ""}
+          </Faixa>
+        )}
+        {temAlgoPendente && (
+          <Faixa tom="alerta" icone={IconePendente}>
+            <b className="font-semibold">{textoPendente}</b>
+          </Faixa>
+        )}
+        {variante === "sdr" &&
+          (cadencia ? (
+            <Faixa tom="neutro" icone={IconeCadencia}>
+              <b className="font-semibold tabular">
+                Passo {cadencia.passoAtual} de {totalDePassos}
+              </b>
+              {cadencia.status === "pausada"
+                ? " · pausada"
+                : cadencia.status === "respondeu"
+                  ? " · parou: o lead respondeu"
+                  : cadencia.status === "concluida"
+                    ? " · sequência concluída"
+                    : cadencia.status === "cancelada"
+                      ? " · cancelada"
+                      : cadencia.proximoEnvioEm
+                        ? ` · ${descreverPrazo(cadencia.proximoEnvioEm)}`
+                        : ""}
+            </Faixa>
+          ) : (
+            <Faixa tom="vazio" icone={CircleAlert}>
+              <b className="font-semibold">Fora de cadência</b>
+            </Faixa>
+          ))}
+        {proxima ? (
+          <Faixa tom={proximaAtrasada ? "risco" : temAtividadeHoje(negocio) ? "acento" : "neutro"} icone={CalendarClock}>
+            <b className="font-semibold">{proximaAtrasada ? "Atrasado" : "Próximo"}:</b>{" "}
+            {proxima.titulo ? `${proxima.titulo} · ` : ""}
+            {formatarDataHora(proxima.data_agendada)} ({descreverPrazo(proxima.data_agendada)})
+          </Faixa>
+        ) : emNutricao ? (
+          negocio.retomar_em ? (
+            <Faixa tom="info" icone={CalendarClock}>
+              <b className="font-semibold">Retorna em {formatarDataHora(negocio.retomar_em)}</b>
+            </Faixa>
+          ) : (
+            <Faixa tom="vazio" icone={CircleAlert}>
+              <b className="font-semibold">Em nutrição sem data de retomada</b>
+            </Faixa>
+          )
+        ) : (
+          variante === "vendas" &&
+          !comAtividadeHoje && (
+            <Faixa tom="vazio" icone={CircleAlert}>
+              <b className="font-semibold">Sem próximo passo agendado</b>
+            </Faixa>
+          )
+        )}
       </div>
-    </Link>
+
+      <div className="mt-3.5 flex items-center gap-0.5 border-t border-fio py-2.5 pl-4 pr-2.5">
+        <span
+          className={`mr-auto inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-rotulo ${
+            tomParado === "risco"
+              ? "bg-risco-fraco text-risco"
+              : tomParado === "alerta"
+                ? "bg-alerta-fraco text-alerta"
+                : "bg-recuo text-tinta-suave"
+          }`}
+          title={statusContato}
+        >
+          <Clock className="h-3.5 w-3.5" aria-hidden />
+          {parado === 0 ? (
+            <>
+              <b className="text-corpo font-semibold">Hoje</b> teve atividade
+            </>
+          ) : parado === null ? (
+            <>Nenhuma atividade</>
+          ) : (
+            <>
+              <b className="text-corpo font-semibold tabular">{parado}</b>
+              {parado === 1 ? " dia sem atividade" : " dias sem atividade"}
+            </>
+          )}
+        </span>
+        {negocio.responsavel && (
+          <span
+            className="mr-1 flex h-6 w-6 items-center justify-center rounded-full bg-acento-fraco text-rotulo font-semibold text-acento"
+            title={`Responsável: ${negocio.responsavel.nome}`}
+          >
+            {iniciais(negocio.responsavel.nome)}
+          </span>
+        )}
+        {negocio.contato?.email && (
+          <Link
+            href={`/negocios/${negocio.id}?tab=email`}
+            prefetch={false}
+            onClick={(e) => e.stopPropagation()}
+            title="Enviar e-mail"
+            aria-label="Enviar e-mail"
+            className="foco inline-flex h-8.5 w-8.5 items-center justify-center rounded-lg text-tinta-suave transition-colors duration-150 ease-out hover:bg-recuo hover:text-tinta"
+          >
+            <Mail className="h-4.5 w-4.5" />
+          </Link>
+        )}
+        {linkWhats && (
+          <a
+            href={linkWhats}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={(e) => e.stopPropagation()}
+            title="Abrir WhatsApp"
+            aria-label="Abrir WhatsApp"
+            className="foco inline-flex h-8.5 w-8.5 items-center justify-center rounded-lg text-ok transition-colors duration-150 ease-out hover:bg-ok-fraco"
+          >
+            <MessageCircle className="h-4.5 w-4.5" />
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** As cores do avatar do Softeum CRM, escolhidas pelo nome (sempre a mesma por empresa). */
+const CORES_DO_AVATAR = ["#2563eb", "#047857", "#7c3aed", "#0e7490", "#c2410c", "#be185d", "#4f46e5", "#0f766e"];
+function corDoAvatar(nome: string | null | undefined): string {
+  let n = 0;
+  for (const c of String(nome || "")) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+  return CORES_DO_AVATAR[n % CORES_DO_AVATAR.length];
+}
+
+/** A faixa de aviso do card (o `.act`/`.reply` do Softeum). */
+function Faixa({
+  tom,
+  icone: Icone,
+  children,
+}: {
+  tom: "ok" | "alerta" | "risco" | "acento" | "info" | "neutro" | "vazio";
+  icone: typeof Mail;
+  children: React.ReactNode;
+}) {
+  const cor = {
+    ok: "bg-ok-fraco text-ok",
+    alerta: "bg-alerta-fraco text-alerta",
+    risco: "bg-risco-fraco text-risco",
+    acento: "bg-acento-fraco text-acento",
+    info: "bg-info-fraco text-info",
+    neutro: "bg-recuo text-tinta-suave",
+    vazio: "border border-dashed border-alerta/45 text-alerta",
+  }[tom];
+  return (
+    <p className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-rotulo ${cor}`}>
+      <Icone className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      <span className="min-w-0 truncate">{children}</span>
+    </p>
   );
 }

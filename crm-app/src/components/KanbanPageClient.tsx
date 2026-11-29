@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Plus, Search, X, AlertTriangle, CheckCircle2, CalendarClock, Mail, MessageCircle, Maximize2, Minimize2 } from "lucide-react";
+import { Plus, Search, X, Maximize2, Minimize2, Columns3, List, ListFilter, CheckCircle2 } from "lucide-react";
 import { useEstadoDaProp } from "@/lib/estadoDaProp";
 import { createClient } from "@/lib/supabase/client";
 import { useSincronizacao } from "@/lib/supabase/realtime";
 import { KanbanBoard } from "@/components/KanbanBoard";
 import { Vazio } from "@/components/ui/Cartao";
-import { AreaTexto, Botao, Campo, Modal, Segmentado } from "@/components/ui";
+import { AreaTexto, Botao, Campo, Modal } from "@/components/ui";
 import { NewLeadModal } from "@/components/NewLeadModal";
 import { fecharNegocio, moverEtapa } from "@/lib/negocios";
 import { etapasParaEscolher, recorteDeFunil, type Pipeline } from "@/lib/pipelines";
@@ -828,191 +828,104 @@ export function KanbanPageClient({
           : "flex-1 min-h-0 flex flex-col"
       }
     >
-      <div
-        className={`max-w-pagina mx-auto w-full px-4 sm:px-6 ${
-          maximizado ? "pt-3 space-y-2.5" : "pt-5 space-y-3"
-        }`}
-      >
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div>
-            <h1 className="text-titulo font-semibold text-tinta">
-              {ehSdr ? "Prospecção (SDR)" : "Pipeline de Vendas"}
-            </h1>
-            {/* O subtítulo explica o board para quem chega. Depois de
-                maximizar, quem está ali já sabe o que é — e são 20px que viram
-                card. */}
-            {!maximizado && (
-              <p className="text-rotulo text-tinta-suave">
-                {ehSdr
-                  ? "Cadência, qualificação e agendamento. Quando o cliente aceita a reunião, entregue o lead ao vendedor pelo card."
-                  : "Arraste os cards entre as etapas. Quem recebe atividade hoje fica verde e desce para o fim da coluna."}
-              </p>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            {/* Fica VISÍVEL nos dois estados: escondido no modo normal, ninguém
-                descobre que existe; escondido no maximizado, ninguém sai. */}
-            <button
-              onClick={() => definirMaximizado(!maximizado)}
-              title={maximizado ? "Sair da tela cheia (Esc)" : "Usar a janela inteira"}
-              aria-pressed={maximizado}
-              className="foco flex items-center gap-2 px-3 py-2 text-rotulo font-semibold text-tinta-suave hover:text-tinta bg-superficie border border-fio hover:border-fio-forte rounded-xl transition-colors duration-150 ease-out pointer-coarse:min-h-11"
-            >
-              {maximizado ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-              <span className="hidden sm:inline">{maximizado ? "Sair" : "Maximizar"}</span>
-            </button>
-            <button
-              onClick={() => abrirNovoNegocio(etapas[0]?.id || "")}
-              className="foco flex items-center gap-2 px-4 py-2 text-rotulo font-medium text-acento-tinta bg-acento-solido hover:bg-acento-solido-hover rounded-xl active:scale-98 transition-colors duration-150 ease-out"
-            >
-              <Plus className="h-4 w-4" />
-              <span>{ehSdr ? "Novo Lead" : "Novo Negócio"}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Eram QUATRO cartões iguais, lado a lado: mesma borda, mesmo raio,
-            mesmo padding, mesmo corpo de 16px. Desfocando a tela eram quatro
-            retângulos cinza idênticos — nenhum deles com permissão de ser o
-            assunto, que é exatamente a monotonia que o craft R4 descreve.
-
-            Agora UM número é grande: o dinheiro no board de vendas, os leads
-            no do SDR. O resto vira uma faixa quieta de 12px, sem moldura
-            nenhuma — a hierarquia passa a vir de TAMANHO e COR (craft R9), e
-            não de quatro caixas competindo em pé de igualdade.
-
-            E o bloco inteiro continua sumindo ao maximizar: é o pedaço do
-            cabeçalho que ninguém CLICA. */}
-        {/* SEM `justify-between` aqui, e essa é a correção do buraco.
-
-            Medido no print de 1790px: o valor terminava em ~420px e o primeiro
-            estado só começava em ~1320px. Novecentos pixels de nada no meio da
-            linha — a maior região vazia da tela, e o "espaço branco" que se via
-            de cara. `justify-between` num contêiner de 1700px não distribui:
-            ele joga as duas pontas para longe e cava um vão no meio.
-
-            Agora a linha corre da esquerda para a direita e termina onde o
-            conteúdo termina. `items-baseline` alinha o número de 28px com os
-            textos de 12px pela LINHA DE BASE, e não pelo fundo da caixa: é o
-            que faz os três blocos lerem como uma frase só em vez de três
-            elementos empilhados por acaso.
-
-            O bloco inteiro continua sumindo ao maximizar: é o pedaço do
-            cabeçalho que ninguém CLICA. */}
-        {!maximizado && (
-        <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
-          <p className="text-display font-semibold text-tinta tabular leading-none">
-            {ehSdr ? resumo.abertos : formatarMoeda(resumo.valor)}
-          </p>
-          <p className="text-rotulo text-tinta-suave">
-            {ehSdr ? (
-              <>
-                {resumo.abertos === 1 ? "lead em prospecção" : "leads em prospecção"}
-                {" · "}
-                {filtrados.length} no board
-              </>
-            ) : (
-              <>
-                pipeline aberto · {resumo.abertos}{" "}
-                {resumo.abertos === 1 ? "negócio" : "negócios"} · ponderado{" "}
-                <span className="tabular">{formatarMoeda(resumo.ponderado)}</span>
-              </>
-            )}
-          </p>
-
-          {/* Os estados entram na MESMA linha, logo depois — não a 900px de
-              distância. O fio vertical antes deles separa "o que o funil é" de
-              "o que está pegando", sem precisar de outra linha para isso.
-
-              Um estado em zero não é notícia: fica em tinta fraca e some no
-              fundo; passou de zero, ganha a cor do estado. */}
-          <span aria-hidden className="hidden h-4 w-px self-center bg-fio sm:block" />
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-            <Estado
-              icone={<CheckCircle2 className="h-3.5 w-3.5" />}
-              valor={resumo.hoje}
-              rotulo="trabalhados hoje"
-              cor={resumo.hoje > 0 ? "text-ok" : undefined}
-            />
-            <Estado
-              icone={<AlertTriangle className="h-3.5 w-3.5" />}
-              valor={resumo.atrasados}
-              rotulo={resumo.atrasados === 1 ? "passo atrasado" : "passos atrasados"}
-              cor={resumo.atrasados > 0 ? "text-risco" : undefined}
-            />
-            <Estado
-              icone={<CalendarClock className="h-3.5 w-3.5" />}
-              valor={resumo.semAgenda}
-              rotulo="sem próximo passo"
-              cor={resumo.semAgenda > 0 ? "text-alerta" : undefined}
-            />
-            {/* O DIA DE E-MAIL DA CADÊNCIA.
-
-                Entra na mesma faixa dos outros estados de propósito: é um
-                número para conferir de relance, não um painel. Só no board do
-                SDR — no do vendedor seria um número que ele não controla.
-
-                Os dois lados vêm do RPC, que conta o dia no fuso do TENANT e
-                usa a mesma conta do freio. Nada aqui é recalculado: a tela não
-                pode ter uma segunda definição de "hoje", senão diria 48/50
-                enquanto o motor já parou em 50.
-
-                `reservados` só aparece quando difere de `enviados` — a
-                diferença é envio que falhou depois de consumir cota, e sem
-                isso o board mostraria "47 de 50" sem explicar por que parou. */}
-            {cotaDeEmail && (
-              <Estado
-                icone={<Mail className="h-3.5 w-3.5" />}
-                valor={cotaDeEmail.enviados}
-                rotulo={
-                  cotaDeEmail.pausado
-                    ? `de ${cotaDeEmail.limite} e-mails hoje · envio desligado`
-                    : cotaDeEmail.reservados > cotaDeEmail.enviados
-                      ? `de ${cotaDeEmail.limite} e-mails hoje (${cotaDeEmail.reservados} consumiram cota)`
-                      : `de ${cotaDeEmail.limite} e-mails hoje`
-                }
-                cor={cotaDeEmail.enviados > 0 ? "text-acento" : undefined}
-              />
-            )}
-          </div>
-        </div>
-        )}
-
-        {/* Quem respondeu não é "mais uma métrica": é a única linha do
-            cabeçalho que pede AÇÃO agora. Então sai da fileira de números e
-            vira uma faixa tingida, com tratamento que nenhum outro elemento da
-            tela tem — que é como o craft R4 manda quebrar a monotonia: não
-            deixando tudo com o mesmo peso. */}
-        {!maximizado && resumo.responderam > 0 && (
-          <button
-            onClick={() => setFoco("respondeu")}
-            className="foco flex w-full items-center gap-2.5 rounded-xl border border-info/40 bg-info-fraco px-3.5 py-2.5 text-left transition-colors duration-150 ease-out hover:border-info"
-          >
-            <MessageCircle className="h-4 w-4 shrink-0 text-info" aria-hidden />
-            <span className="text-corpo text-tinta">
-              <span className="font-medium tabular">{resumo.responderam}</span>{" "}
-              {resumo.responderam === 1
-                ? "cliente respondeu e está esperando você"
-                : "clientes responderam e estão esperando você"}
-            </span>
-            <span className="ml-auto shrink-0 text-rotulo font-medium text-info">Ver</span>
-          </button>
-        )}
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative flex-1 min-w-60 max-w-md">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-tinta-fraca" />
+      <div className={`max-w-pagina mx-auto w-full px-4 sm:px-6 ${maximizado ? "pt-3" : "pt-4"} space-y-3`}>
+        {/* A barra do topo do Softeum CRM: titulo, busca e as acoes numa
+            linha so. */}
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="min-w-36 text-corpo-lg font-semibold text-tinta">
+            {ehSdr ? "Prospecção" : "Funil de vendas"}
+          </h1>
+          <label className="relative min-w-60 max-w-[420px] flex-1">
+            <span className="sr-only">Buscar</span>
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-fraca" />
             <input
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
-              placeholder="Buscar por empresa, nome, e-mail, telefone ou CNPJ..."
-              className="foco w-full pl-10 pr-4 py-2 text-corpo bg-superficie border border-fio rounded-xl"
+              placeholder="Buscar empresa, contato, e-mail ou CNPJ"
+              className="foco w-full rounded-lg border border-transparent bg-recuo py-2 pl-9 pr-3 text-corpo text-tinta transition-colors duration-150 ease-out placeholder:text-tinta-fraca focus:border-acento focus:bg-superficie"
             />
-            {/* A busca deixou de ser sobre os cards carregados e passou a ser
-                sobre o funil inteiro. Isto precisa estar ESCRITO: até aqui a
-                pessoa aprendeu que "não achei" queria dizer "role mais e tente
-                de novo", e sem uma linha dizendo o contrário ela continuaria
-                desconfiando do resultado. */}
+          </label>
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              onClick={() => definirMaximizado(!maximizado)}
+              title={maximizado ? "Sair da tela cheia (Esc)" : "Usar a janela inteira"}
+              aria-label={maximizado ? "Sair da tela cheia" : "Usar a janela inteira"}
+              aria-pressed={maximizado}
+              className="foco inline-flex h-9 w-9 items-center justify-center rounded-lg text-tinta-suave transition-colors duration-150 ease-out hover:bg-recuo hover:text-tinta pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            >
+              {maximizado ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </button>
+            <Botao variante="primario" icone={Plus} onClick={() => abrirNovoNegocio(etapas[0]?.id || "")}>
+              {ehSdr ? "Novo lead" : "Novo negócio"}
+            </Botao>
+          </div>
+        </div>
+
+        {/* A barra de ferramentas do funil (kb-bar do Softeum). */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <FiltrosDoBoard
+            foco={foco}
+            aoEscolherFoco={setFoco}
+            contagens={{
+              todos: filtrados.length,
+              respondeu: totalResponderam,
+              aprovacao: totalPendentes,
+              atencao: resumo.abertos - resumo.hoje,
+              atrasados: resumo.atrasados,
+              sem_agenda: resumo.semAgenda,
+            }}
+            responsaveis={usuarioAtual.role === "admin" ? responsaveis : null}
+            responsavel={responsavel}
+            aoEscolherResponsavel={setResponsavel}
+            aoLimpar={limparFiltros}
+          />
+          {foco !== "todos" && (
+            <EtiquetaDeFiltro aoRemover={() => setFoco("todos")}>
+              {FOCOS.find((f) => f.chave === foco)?.label}
+            </EtiquetaDeFiltro>
+          )}
+          {usuarioAtual.role === "admin" && responsavel !== "todos" && (
+            <EtiquetaDeFiltro aoRemover={() => setResponsavel("todos")}>
+              {responsaveis.find((v) => v.id === responsavel)?.nome ?? "Responsável"}
+            </EtiquetaDeFiltro>
+          )}
+
+          <div className="inline-flex gap-0.5 rounded-lg border border-fio bg-recuo p-0.5" role="group" aria-label="Visão">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-superficie px-3 py-1.5 text-rotulo font-semibold text-tinta shadow-cartao">
+              <Columns3 className="h-3.5 w-3.5" aria-hidden /> Kanban
+            </span>
+            <Link
+              href={ehSdr ? "/sdr" : "/lista"}
+              className="foco inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-rotulo font-semibold text-tinta-suave transition-colors duration-150 ease-out hover:text-tinta"
+            >
+              <List className="h-3.5 w-3.5" aria-hidden /> Lista
+            </Link>
+          </div>
+
+          <p className="ml-auto text-rotulo text-tinta-suave">
+            {ehSdr ? (
+              <>
+                <b className="font-semibold text-tinta tabular">{resumo.abertos}</b>{" "}
+                {resumo.abertos === 1 ? "lead em prospecção" : "leads em prospecção"}
+                {cotaDeEmail && (
+                  <>
+                    {" · "}
+                    <b className="font-semibold text-tinta tabular">{cotaDeEmail.enviados}</b> de {cotaDeEmail.limite}{" "}
+                    e-mails hoje{cotaDeEmail.pausado ? " (envio desligado)" : ""}
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <b className="font-semibold text-tinta tabular">{resumo.abertos}</b> em aberto,{" "}
+                <b className="font-semibold text-tinta tabular">{formatarMoeda(resumo.valor)}</b> por mês
+              </>
+            )}
+          </p>
+        </div>
+
+        {busca.trim() !== "" && (
+          <div>
             {buscaAtiva && (
               <div className="mt-1 space-y-0.5" aria-live="polite">
                 <p className="text-rotulo text-tinta-suave">
@@ -1065,57 +978,7 @@ export function KanbanPageClient({
               </div>
             )}
           </div>
-
-          {/* Este bloco era o segmento escrito a mao — e o admin, dois
-              cliques ao lado, desenhava a MESMA pergunta como botao indigo
-              cheio. Duas implementacoes do mesmo controle divergindo. Agora as
-              duas telas usam `Segmentado`, e o comportamento de rolar dentro do
-              proprio trilho (que existe porque com cinco filtros a fileira
-              media 575px num viewport de 390 e empurrava a PAGINA para o lado)
-              mora num lugar so.
-
-              Os contadores tem TONS DIFERENTES de proposito: azul e "o cliente
-              respondeu", ambar e "fila nossa esperando um clique". A mesma cor
-              nos dois faria os dois avisos se confundirem. */}
-          <Segmentado
-            rotulo="Filtrar o board"
-            valor={foco}
-            aoTrocar={setFoco}
-            itens={FOCOS.map((f) => ({
-              chave: f.chave,
-              rotulo: f.label,
-              contador:
-                f.chave === "respondeu"
-                  ? totalResponderam
-                  : f.chave === "aprovacao"
-                    ? totalPendentes
-                    : undefined,
-              tomDoContador: f.chave === "aprovacao" ? ("alerta" as const) : ("info" as const),
-            }))}
-          />
-
-          {usuarioAtual.role === "admin" && (
-            <select
-              value={responsavel}
-              onChange={(e) => setResponsavel(e.target.value)}
-              className="foco px-3 py-2 text-rotulo font-medium bg-superficie border border-fio rounded-xl"
-            >
-              <option value="todos">Todos os responsáveis</option>
-              {responsaveis.map((v) => (
-                <option key={v.id} value={v.id}>{v.nome}</option>
-              ))}
-            </select>
-          )}
-
-          {filtroAtivo && (
-            <button
-              onClick={limparFiltros}
-              className="foco flex items-center gap-1 px-3 py-2 text-rotulo font-semibold text-tinta-suave hover:text-risco rounded-xl"
-            >
-              <X className="h-3.5 w-3.5" /> Limpar filtros
-            </button>
-          )}
-        </div>
+        )}
 
         {erro && (
           <p className="text-rotulo font-medium text-risco bg-risco-fraco rounded-lg px-3 py-2">{erro}</p>
@@ -1251,33 +1114,136 @@ export function KanbanPageClient({
 }
 
 /**
- * Um estado do board na faixa de apoio: ícone, número e o que ele conta.
- *
- * Substitui o `ResumoCard`, que era `bg-superficie border border-fio
- * rounded-2xl` — moldura completa para cada número, quatro vezes seguidas. Sem
- * moldura nenhuma aqui de propósito: estes três números são APOIO do número
- * grande ao lado, e dar cartão a eles era dar o mesmo peso visual ao apoio e
- * ao assunto (craft R4).
- *
- * Em zero fica em tinta fraca — nada a fazer não é notícia e não precisa de
- * cor. É a diferença entre um painel que avisa e um que só exibe.
+ * O botao "Filtros" do Softeum CRM: abre uma janelinha com as opcoes, cada uma
+ * com a contagem, e a escolha vale na hora. Fecha com Esc ou clicando fora.
  */
-function Estado({
-  icone,
-  valor,
-  rotulo,
-  cor,
+function FiltrosDoBoard({
+  foco,
+  aoEscolherFoco,
+  contagens,
+  responsaveis,
+  responsavel,
+  aoEscolherResponsavel,
+  aoLimpar,
 }: {
-  icone: React.ReactNode;
-  valor: number;
-  rotulo: string;
-  cor?: string;
+  foco: Foco;
+  aoEscolherFoco: (f: Foco) => void;
+  contagens: Record<Foco, number>;
+  responsaveis: Usuario[] | null;
+  responsavel: string;
+  aoEscolherResponsavel: (id: string) => void;
+  aoLimpar: () => void;
 }) {
+  const [aberto, setAberto] = useState(false);
+  const ativos = (foco !== "todos" ? 1 : 0) + (responsaveis && responsavel !== "todos" ? 1 : 0);
+
+  useEffect(() => {
+    if (!aberto) return;
+    const fechar = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent && e.key !== "Escape") return;
+      if (e instanceof MouseEvent && (e.target as HTMLElement).closest("[data-filtros]")) return;
+      setAberto(false);
+    };
+    document.addEventListener("mousedown", fechar);
+    document.addEventListener("keydown", fechar);
+    return () => {
+      document.removeEventListener("mousedown", fechar);
+      document.removeEventListener("keydown", fechar);
+    };
+  }, [aberto]);
+
   return (
-    <span className={`flex items-center gap-1.5 text-rotulo ${cor ?? "text-tinta-fraca"}`}>
-      <span aria-hidden>{icone}</span>
-      <span className="text-corpo font-medium tabular">{valor}</span>
-      <span className={cor ? "text-tinta-suave" : undefined}>{rotulo}</span>
+    <div className="relative" data-filtros>
+      <button
+        type="button"
+        onClick={() => setAberto((v) => !v)}
+        aria-expanded={aberto}
+        className={`foco inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-rotulo font-semibold transition-colors duration-150 ease-out pointer-coarse:min-h-11 ${
+          ativos > 0
+            ? "border-acento bg-acento-fraco text-acento"
+            : "border-fio bg-superficie text-tinta-suave hover:bg-recuo hover:text-tinta"
+        }`}
+      >
+        <ListFilter className="h-4 w-4" aria-hidden /> Filtros
+        {ativos > 0 && (
+          <span className="inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-acento-solido px-1 text-rotulo text-acento-tinta tabular">
+            {ativos}
+          </span>
+        )}
+      </button>
+      {aberto && (
+        <div className="absolute left-0 top-full z-30 mt-1.5 w-[22rem] rounded-xl border border-fio bg-superficie p-4 shadow-flutuante">
+          <p className="mb-2 text-rotulo font-semibold text-tinta-suave">Mostrar</p>
+          <div className="flex flex-wrap gap-1.5">
+            {FOCOS.map((f) => {
+              const on = foco === f.chave;
+              return (
+                <button
+                  key={f.chave}
+                  type="button"
+                  onClick={() => aoEscolherFoco(f.chave)}
+                  aria-pressed={on}
+                  className={`foco inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-rotulo font-semibold transition-colors duration-150 ease-out ${
+                    on ? "border-acento bg-acento-fraco text-acento" : "border-fio bg-superficie text-tinta-suave hover:text-tinta"
+                  }`}
+                >
+                  {f.label}
+                  <span className="rounded bg-recuo px-1.5 text-tinta-suave tabular">{contagens[f.chave]}</span>
+                </button>
+              );
+            })}
+          </div>
+          {responsaveis && (
+            <label className="mt-4 block">
+              <span className="mb-1 block text-rotulo font-semibold text-tinta-suave">Responsável</span>
+              <select
+                value={responsavel}
+                onChange={(e) => aoEscolherResponsavel(e.target.value)}
+                className="foco w-full rounded-lg border border-fio bg-superficie px-3 py-2 text-corpo text-tinta"
+              >
+                <option value="todos">Todos os responsáveis</option>
+                {responsaveis.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="mt-4 flex justify-between">
+            <Botao
+              variante="sutil"
+              tamanho="sm"
+              onClick={() => {
+                aoLimpar();
+                setAberto(false);
+              }}
+            >
+              Limpar
+            </Botao>
+            <Botao variante="primario" tamanho="sm" onClick={() => setAberto(false)}>
+              Pronto
+            </Botao>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Um filtro ativo, com o "x" para tirar (o `fchip` do Softeum). */
+function EtiquetaDeFiltro({ children, aoRemover }: { children: React.ReactNode; aoRemover: () => void }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-lg bg-acento-fraco py-1 pl-3 pr-1 text-rotulo font-semibold text-acento">
+      {children}
+      <button
+        type="button"
+        onClick={aoRemover}
+        aria-label="Remover filtro"
+        className="foco inline-flex h-6 w-6 items-center justify-center rounded-md hover:bg-superficie"
+      >
+        <X className="h-3.5 w-3.5" aria-hidden />
+      </button>
     </span>
   );
 }
