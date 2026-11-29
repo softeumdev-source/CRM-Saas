@@ -165,6 +165,22 @@ export type PropostaDeReferencia = {
 /** "R$ 1.890,00" -> "1.890,00" (o contrato ja escreve o "R$" no texto). */
 const semCifrao = (t: unknown) => String(t ?? "").replace(/^\s*R\$\s*/i, "").trim();
 
+/** Os padrões de Configurações › Empresa e documentos (`tenants.config`). */
+export type ConfigDosDocumentos = {
+  cidade_assinatura?: string;
+  validade_dias?: number;
+  prazo_meses?: number;
+  testemunha1_nome?: string;
+  testemunha1_cpf?: string;
+  testemunha2_nome?: string;
+  testemunha2_cpf?: string;
+  cpf_executivos?: Record<string, string>;
+};
+
+export function lerConfig(bruto: unknown): ConfigDosDocumentos {
+  return bruto && typeof bruto === "object" && !Array.isArray(bruto) ? (bruto as ConfigDosDocumentos) : {};
+}
+
 export function valoresIniciais(
   tipo: TipoDocumento,
   ctx: {
@@ -172,9 +188,12 @@ export function valoresIniciais(
     usuario: Usuario;
     proposta?: PropostaDeReferencia | null;
     plano?: Plano | null;
+    config?: ConfigDosDocumentos;
   },
 ): Valores {
   const { negocio, usuario, proposta } = ctx;
+  const cfg = ctx.config ?? {};
+  const validadeDias = cfg.validade_dias && cfg.validade_dias > 0 ? cfg.validade_dias : 30;
   const plano = proposta?.plano ?? ctx.plano ?? null;
   const contato = negocio.contato;
   const empresa = contato?.empresa || contato?.nome || negocio.titulo || "";
@@ -191,7 +210,7 @@ export function valoresIniciais(
       Number(plano?.valor_setup_catalogo || 0);
   const excedente = proposta?.valor_excedente_pedido ?? plano?.valor_excedente_pedido ?? 0;
   const franquia = plano?.franquia_pedidos ? plano.franquia_pedidos.toLocaleString("pt-BR") : "";
-  const meses = proposta?.prazo_contrato_meses || 12;
+  const meses = proposta?.prazo_contrato_meses || cfg.prazo_meses || 12;
   const numero = proposta?.numero || "";
 
   if (tipo === "comercial") {
@@ -206,15 +225,15 @@ export function valoresIniciais(
         cliente: empresa,
         proposta_numero: "",
         data: data(new Date()),
-        validade_capa: data(emDias(30)),
-        validade: data(emDias(30)),
+        validade_capa: data(emDias(validadeDias)),
+        validade: data(emDias(validadeDias)),
       };
     }
     return {
       cliente: empresa,
       proposta_numero: "",
       data: data(new Date()),
-      validade_capa: data(emDias(30)),
+      validade_capa: data(emDias(validadeDias)),
       modulo_email: true,
       modulo_whatsapp: false,
       vendedor_ia: false,
@@ -225,7 +244,7 @@ export function valoresIniciais(
       mensalidade_valor: `R$ ${dinheiro(mensal)}`,
       excedente_valor: `R$ ${dinheiro(excedente)}`,
       vendedor_ia_valor: "Não contratado",
-      validade: data(emDias(30)),
+      validade: data(emDias(validadeDias)),
       primeira_mensalidade: "",
       forma_pagamento: "Boleto, PIX ou transferência",
       duracao_contrato: `${meses} meses`,
@@ -314,17 +333,17 @@ export function valoresIniciais(
     tecnica_numero: numero,
     tecnica_versao: "1",
     tecnica_data: data(new Date()),
-    cidade: "Joinville/SC",
+    cidade: cfg.cidade_assinatura || "Joinville/SC",
     data_assinatura: dataPorExtenso(new Date()),
     softeum_executivo: usuario.nome || "",
-    softeum_executivo_cpf: "",
+    softeum_executivo_cpf: cfg.cpf_executivos?.[usuario.id] || "",
     cliente_representante_nome: representante,
     cliente_representante_cargo: cargo,
     cliente_representante_cpf: contato?.representante_cpf || "",
-    testemunha1_nome: "",
-    testemunha1_cpf: "",
-    testemunha2_nome: "",
-    testemunha2_cpf: "",
+    testemunha1_nome: cfg.testemunha1_nome || "",
+    testemunha1_cpf: cfg.testemunha1_cpf || "",
+    testemunha2_nome: cfg.testemunha2_nome || "",
+    testemunha2_cpf: cfg.testemunha2_cpf || "",
     ...daProposta,
   };
 }

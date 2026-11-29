@@ -1724,6 +1724,7 @@ export type Database = {
         Row: {
           caixa_email_nome: string | null
           caixa_email_usuario_id: string | null
+          config: Json
           cor_primaria: string | null
           criado_em: string | null
           id: string
@@ -1734,6 +1735,7 @@ export type Database = {
         Insert: {
           caixa_email_nome?: string | null
           caixa_email_usuario_id?: string | null
+          config?: Json
           cor_primaria?: string | null
           criado_em?: string | null
           id?: string
@@ -1744,6 +1746,7 @@ export type Database = {
         Update: {
           caixa_email_nome?: string | null
           caixa_email_usuario_id?: string | null
+          config?: Json
           cor_primaria?: string | null
           criado_em?: string | null
           id?: string

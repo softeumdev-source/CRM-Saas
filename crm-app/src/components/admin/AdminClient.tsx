@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Users, BarChart3, Package, UserSquare2, LineChart, BadgePercent, Send, Plug, Columns3 } from "lucide-react";
+import { Users, BarChart3, Package, UserSquare2, LineChart, BadgePercent, Send, Plug, Columns3, Building2 } from "lucide-react";
 import { assinarRealtime } from "@/lib/supabase/realtime";
 import type { Convite, EtapaPipeline, NegocioComRelacoes, Plano, Usuario, Contato, SolicitacaoDescontoComRelacoes } from "@/lib/types";
 import { ehDoTime, operaNegocios } from "@/lib/types";
@@ -16,6 +16,7 @@ import { DescontosTab } from "@/components/admin/DescontosTab";
 import { CadenciasTab } from "@/components/admin/CadenciasTab";
 import { IntegracoesTab } from "@/components/admin/IntegracoesTab";
 import { EtapasTab, type FunilDasEtapas } from "@/components/admin/EtapasTab";
+import { EmpresaTab } from "@/components/admin/EmpresaTab";
 import { BarraDoTopo, useAbaNaUrl } from "@/components/ui";
 import type { AbaAdmin } from "@/components/admin/abas";
 
@@ -36,6 +37,7 @@ const ABAS_COM_ICONE = [
   { chave: "leads", rotulo: "Leads", icone: UserSquare2, grupo: "Equipe e leads", descricao: "Distribua os leads sem dono e mande contatos para a prospecção." },
   { chave: "planos", rotulo: "Planos e preços", icone: Package, grupo: "Vendas", descricao: "Planos e valores padrão usados na Proposta Comercial e no contrato." },
   { chave: "descontos", rotulo: "Descontos", icone: BadgePercent, grupo: "Vendas", descricao: "Pedidos de desconto abaixo do piso, para aprovar ou recusar." },
+  { chave: "empresa", rotulo: "Empresa e documentos", icone: Building2, grupo: "Vendas", descricao: "Cidade, validade, prazo, testemunhas e CPF dos executivos que preenchem os documentos." },
   { chave: "etapas", rotulo: "Etapas do funil", icone: Columns3, grupo: "Vendas", descricao: "Nome, cor e probabilidade de cada etapa do quadro." },
   { chave: "cadencias", rotulo: "Cadência de prospecção", icone: Send, grupo: "Prospecção e e-mail", descricao: "Os e-mails do robô, os horários de envio e o limite diário." },
   { chave: "integracoes", rotulo: "E-mail e agenda", icone: Plug, grupo: "Prospecção e e-mail", descricao: "Conta Google para enviar e-mails, ler respostas e marcar reuniões." },
@@ -204,6 +206,7 @@ export function AdminClient({
             )}
             {aba === "descontos" && <DescontosTab solicitacoesIniciais={solicitacoesDesconto || []} />}
             {aba === "etapas" && <EtapasTab funis={funisDasEtapas} />}
+            {aba === "empresa" && <EmpresaTab tenantId={usuarioAtual.tenant_id} membros={membrosAtivos} />}
           </section>
         </div>
       </div>

@@ -31,6 +31,7 @@ export const ABAS_ADMIN = [
   "cadencias",
   "integracoes",
   "etapas",
+  "empresa",
 ] as const;
 
 export type AbaAdmin = (typeof ABAS_ADMIN)[number];

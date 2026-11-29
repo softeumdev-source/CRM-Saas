@@ -22,7 +22,9 @@ import {
   CAMPOS,
   NOME_DO_DOCUMENTO,
   camposVazios,
+  lerConfig,
   valoresIniciais,
+  type ConfigDosDocumentos,
   type DefinicaoCampo,
   type TipoDocumento,
   type Valores,
@@ -88,7 +90,49 @@ export function DocumentoModal({
   const vazios = camposVazios(tipo, valores);
   const nome = NOME_DO_DOCUMENTO[tipo];
 
+  // Os padrões de Configurações › Empresa e documentos (testemunhas, cidade,
+  // CPF do executivo, validade, prazo) entram assim que chegam, sem pisar no
+  // que a pessoa já digitou.
+  const [editados] = useState(() => new Set<string>());
+  const [config, setConfig] = useState<ConfigDosDocumentos>({});
+  useEffect(() => {
+    if (!usuario.tenant_id) return;
+    let vivo = true;
+    void createClient()
+      .from("tenants")
+      .select("config")
+      .eq("id", usuario.tenant_id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!vivo || !data) return;
+        const cfg = lerConfig(data.config);
+        setConfig(cfg);
+        const comConfig = valoresIniciais(tipo, { negocio, usuario, proposta: base, plano: base?.plano ?? plano, config: cfg });
+        const chaves = [
+          "cidade",
+          "softeum_executivo_cpf",
+          "testemunha1_nome",
+          "testemunha1_cpf",
+          "testemunha2_nome",
+          "testemunha2_cpf",
+          "validade",
+          "validade_capa",
+          "prazo_inicial",
+        ];
+        setValores((atual) => {
+          const novo = { ...atual };
+          for (const k of chaves) if (k in comConfig && !editados.has(k)) novo[k] = comConfig[k];
+          return novo;
+        });
+      });
+    return () => {
+      vivo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- uma vez por abertura do formulário
+  }, []);
+
   const alterar = (chave: string, v: string | boolean) => {
+    editados.add(chave);
     setValores((atual) => ({ ...atual, [chave]: v }));
     setGerado(null);
   };
@@ -97,7 +141,7 @@ export function DocumentoModal({
     setPlanoId(id);
     const p = planos.find((x) => x.id === id);
     if (!p) return;
-    const novos = valoresIniciais("comercial", { negocio, usuario, plano: p });
+    const novos = valoresIniciais("comercial", { negocio, usuario, plano: p, config });
     setValores((atual) => ({
       ...atual,
       pedidos_incluidos: novos.pedidos_incluidos,
@@ -110,7 +154,7 @@ export function DocumentoModal({
   const trocarBase = (id: string) => {
     setBaseId(id);
     const b = comerciais.find((p) => p.id === id) ?? null;
-    setValores(valoresIniciais("contrato", { negocio, usuario, proposta: b, plano: b?.plano ?? null }));
+    setValores(valoresIniciais("contrato", { negocio, usuario, proposta: b, plano: b?.plano ?? null, config }));
   };
 
   // ---------- regra de preco (so na Proposta Comercial, fora o admin)
