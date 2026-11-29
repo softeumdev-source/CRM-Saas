@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { assinarRealtime } from "@/lib/supabase/realtime";
 import { abrirPdf } from "@/lib/storage";
 import type { EnvelopeComRelacoes } from "@/lib/types";
-import { atrasoDaCascata } from "@/components/ui";
+import { BarraDoTopo, CabecalhoDaPagina, atrasoDaCascata } from "@/components/ui";
 
 /**
  * `signatarios.papel` guarda o enum do banco — medido: só "cliente" e
@@ -66,7 +66,13 @@ export function AssinaturasClient({ envelopesIniciais }: { envelopesIniciais: En
       });
 
   return (
-    <div className="max-w-5xl mx-auto w-full px-4 sm:px-6 py-6 space-y-6">
+    <div className="flex flex-1 flex-col">
+    <BarraDoTopo titulo="Assinaturas" />
+    <div className="max-w-pagina mx-auto w-full px-4 sm:px-6 py-6 space-y-6">
+      <CabecalhoDaPagina
+        titulo="Assinaturas"
+        descricao="Contratos enviados para assinatura eletrônica: quem já assinou, quem falta e os documentos assinados."
+      />
       {/* Eram TRÊS cartões idênticos, centralizados, os três com o número a
           28px — "todo bloco com a mesma largura, todo cartão com o mesmo peso,
           tudo centralizado" é literalmente a descrição do craft R4.
@@ -82,13 +88,13 @@ export function AssinaturasClient({ envelopesIniciais }: { envelopesIniciais: En
             <FileSignature className="h-3.5 w-3.5 text-acento" aria-hidden />
             Assinaturas aguardando o cliente
           </p>
-          <h1
+          <p
             className={`text-display font-semibold tabular leading-none mt-1.5 ${
               contadores.acaoNecessaria > 0 ? "text-alerta" : "text-tinta"
             }`}
           >
             {contadores.acaoNecessaria}
-          </h1>
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-rotulo">
@@ -223,6 +229,7 @@ export function AssinaturasClient({ envelopesIniciais }: { envelopesIniciais: En
           );
         })}
       </div>
+    </div>
     </div>
   );
 }

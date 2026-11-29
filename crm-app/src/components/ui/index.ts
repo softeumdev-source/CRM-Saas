@@ -9,3 +9,4 @@ export { Modal } from "./Modal";
 export { Confirmar } from "./Confirmar";
 export { Surge, atrasoDaCascata } from "./Surge";
 export { Segmentado, type ItemSegmentado } from "./Segmentado";
+export { BarraDoTopo, CabecalhoDaPagina } from "./Pagina";

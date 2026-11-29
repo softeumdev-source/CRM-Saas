@@ -11,7 +11,7 @@ import { formatarDataHora } from "@/lib/atividades";
 import {
   Kanban,
   ListFilter,
-  ShieldCheck,
+  Settings,
   FileSignature,
   Bell,
   LogOut,
@@ -19,6 +19,7 @@ import {
   Trash2,
   CalendarClock,
   Bot,
+  Home,
   Inbox,
   Moon,
   Sun,
@@ -104,6 +105,7 @@ export function Navbar({ usuario }: { usuario: UsuarioComTenant }) {
 
   // A ordem do Softeum CRM: Funil de vendas, Agenda, Prospecção.
   const links: { href: string; label: string; icon: typeof Kanban; contador?: number }[] = [
+    { href: "/inicio", label: "Início", icon: Home },
     { href: "/", label: "Funil de vendas", icon: Kanban },
     { href: "/agenda", label: "Agenda", icon: CalendarClock },
   ];
@@ -137,7 +139,7 @@ export function Navbar({ usuario }: { usuario: UsuarioComTenant }) {
     { href: "/assinaturas", label: "Assinaturas", icon: FileSignature },
   );
   if (usuario.role === "admin") {
-    links.push({ href: "/admin", label: "Painel Admin", icon: ShieldCheck });
+    links.push({ href: "/admin", label: "Configurações", icon: Settings });
   }
 
   const ativo = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));

@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Search, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { useEstadoDaProp } from "@/lib/estadoDaProp";
 import { createClient } from "@/lib/supabase/client";
 import { useSincronizacao } from "@/lib/supabase/realtime";
 import { LIMITE_DA_BUSCA, MINIMO_PARA_BUSCAR, buscarNegociosPorTermo } from "@/lib/board";
 import { NENHUM_FUNIL, etapasParaEscolher, type Pipeline } from "@/lib/pipelines";
-import { atrasoDaCascata } from "@/components/ui";
+import { BarraDoTopo, atrasoDaCascata } from "@/components/ui";
 import type { EtapaPipeline, NegocioComRelacoes } from "@/lib/types";
 import { SELECT_NEGOCIO_COMPLETO, formatarMoeda, localDoContato } from "@/lib/types";
 import {
@@ -219,6 +219,12 @@ export function ListaClient({
   );
 
   return (
+    <div className="flex flex-1 flex-col">
+    {/* A busca do topo e a desta lista: digitar ali filtra aqui (e vai ao banco). */}
+    <BarraDoTopo
+      titulo="Lista de Leads"
+      busca={{ valor: busca, aoMudar: setBusca, placeholder: "Buscar nome, empresa, e-mail, CNPJ ou telefone" }}
+    />
     <div className="max-w-pagina mx-auto w-full px-4 sm:px-6 py-6 space-y-4">
       <div className="flex items-end justify-between flex-wrap gap-4">
         <div className="min-w-0">
@@ -231,7 +237,7 @@ export function ListaClient({
               É o mesmo idioma da tela de quarentena — rótulo miúdo, número
               grande, apoio embaixo — e é o que dá a esta tela um elemento com
               permissão de ser grande (craft R4). */}
-          <h1 className="text-rotulo text-tinta-suave">Lista de negócios</h1>
+          <h2 className="text-rotulo font-semibold uppercase tracking-wide text-tinta-suave">Total no recorte</h2>
           <p className="text-display font-semibold text-tinta tabular leading-none mt-1">
             {formatarMoeda(totalFiltrado)}
           </p>
@@ -259,15 +265,6 @@ export function ListaClient({
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative">
-            <Search className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-tinta-fraca" />
-            <input
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              placeholder="Buscar nome, empresa, e-mail, CNPJ ou telefone..."
-              className="foco pl-9 pr-3 py-2 text-rotulo bg-superficie border border-fio rounded-xl w-64"
-            />
-          </div>
           {/* O filtro de funil só aparece quando há mais de um — com um funil
               só ele seria um controle que não escolhe nada. */}
           {funis.length > 1 && (
@@ -483,6 +480,7 @@ export function ListaClient({
           </div>
         )}
       </div>
+    </div>
     </div>
   );
 }

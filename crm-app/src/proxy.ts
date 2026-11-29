@@ -65,7 +65,7 @@ export async function proxy(request: NextRequest) {
 
   if (user && path === "/login") {
     const url = request.nextUrl.clone();
-    url.pathname = "/";
+    url.pathname = "/inicio";
     return redirectComSessao(url, response);
   }
 

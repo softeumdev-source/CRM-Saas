@@ -44,7 +44,7 @@ function LoginForm() {
       setErro("E-mail ou senha inválidos.");
       return;
     }
-    router.push(searchParams.get("next") || "/");
+    router.push(searchParams.get("next") || "/inicio");
     router.refresh();
   };
 

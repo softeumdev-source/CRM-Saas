@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, CalendarPlus, CalendarX } from "lucide-react";
-import { Botao } from "@/components/ui";
+import { CalendarPlus, CalendarX } from "lucide-react";
+import { BarraDoTopo, Botao, CabecalhoDaPagina } from "@/components/ui";
 import { AgendarReuniao } from "@/components/agenda/AgendarReuniao";
 import type { NegocioAgendavel } from "@/components/agenda/tipos";
 import type { EventoDaAgenda } from "@/lib/google/agenda";
@@ -187,20 +187,20 @@ export function AgendaClient({
     // plataforma" precisa de 350px, entao aparecia UM TERCO do titulo. No
     // container da pagina cada coluna vai a ~228px pelo mesmo aluguel de tela
     // que o board e a Lista ja pagam.
-    <div className="max-w-pagina mx-auto w-full px-4 sm:px-6 py-6 flex flex-col flex-1 min-h-0 gap-4">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="text-titulo font-semibold text-tinta flex items-center gap-2">
-            <CalendarClock className="h-5 w-5 text-acento" /> Agenda
-          </h1>
-          <p className="text-rotulo text-tinta-suave">
-            As reuniões da sua agenda do Google, na semana.
-          </p>
-        </div>
+    <div className="flex flex-1 min-h-0 flex-col">
+    <BarraDoTopo
+      titulo="Agenda"
+      acoes={
         <Botao variante="primario" icone={CalendarPlus} onClick={() => setAgendando(true)}>
           Agendar reunião
         </Botao>
-      </div>
+      }
+    />
+    <div className="max-w-pagina mx-auto w-full px-4 sm:px-6 py-6 flex flex-col flex-1 min-h-0 gap-4">
+      <CabecalhoDaPagina
+        titulo="Agenda"
+        descricao="As reuniões da sua agenda do Google na semana. Clique em Agendar reunião para marcar com um cliente."
+      />
 
       {google.estado === "indisponivel" && (
         <div className="flex items-center gap-2 flex-wrap rounded-xl border border-fio bg-recuo px-3.5 py-2.5">
@@ -254,6 +254,7 @@ export function AgendaClient({
           }}
         />
       )}
+    </div>
     </div>
   );
 }

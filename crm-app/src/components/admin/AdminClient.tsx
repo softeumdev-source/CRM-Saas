@@ -15,7 +15,7 @@ import { DesempenhoTab } from "@/components/admin/DesempenhoTab";
 import { DescontosTab } from "@/components/admin/DescontosTab";
 import { CadenciasTab } from "@/components/admin/CadenciasTab";
 import { IntegracoesTab } from "@/components/admin/IntegracoesTab";
-import { Abas, PainelDaAba, useAbaNaUrl, useIdDeAbas } from "@/components/ui";
+import { Abas, BarraDoTopo, PainelDaAba, useAbaNaUrl, useIdDeAbas } from "@/components/ui";
 import type { AbaAdmin } from "@/components/admin/abas";
 
 /**
@@ -119,9 +119,11 @@ export function AdminClient({
     // eyebrow, um título de 28px, um parágrafo de duas linhas e o trilho de 8
     // abas espremido ao lado. Agora o título fica sobre o fundo da página e as
     // abas ganham a própria linha, que é o que elas são: navegação.
-    <div className="max-w-pagina mx-auto px-4 sm:px-6 py-6">
+    <div className="flex flex-1 flex-col">
+    <BarraDoTopo titulo="Configurações" />
+    <div className="max-w-pagina mx-auto w-full px-4 sm:px-6 py-6">
       <header className="mb-5">
-        <h1 className="text-titulo font-semibold text-tinta">Administração</h1>
+        <h2 className="text-titulo font-semibold text-tinta">Configurações</h2>
         {/* `text-display` era gasto aqui numa frase estática. Ele existe para
             "um número que é o assunto da tela" — e quem usa isso é o
             Desempenho, não um rótulo que nunca muda. */}
@@ -175,6 +177,7 @@ export function AdminClient({
       <PainelDaAba idBase={idDasAbas} chave="descontos" ativa={aba === "descontos"}>
         <DescontosTab solicitacoesIniciais={solicitacoesDesconto || []} />
       </PainelDaAba>
+    </div>
     </div>
   );
 }
