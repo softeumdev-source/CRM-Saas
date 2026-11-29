@@ -26,6 +26,7 @@ import { mensagemDeFalha } from "@/lib/erros";
 import { useSincronizacao } from "@/lib/supabase/realtime";
 import type { NegocioComRelacoes, Plano, PropostaComRelacoes, SolicitacaoDesconto, Usuario } from "@/lib/types";
 import { formatarMoeda, ROTULO_PAPEL_SIGNATARIO } from "@/lib/types";
+import { PdfFieldEditor, type CampoAssinatura } from "@/components/PdfFieldEditor";
 import type { TipoDocumento } from "@/lib/documentos/campos";
 import { abrirPdf } from "@/lib/storage";
 import { Botao, Confirmar, Selo, type Tom } from "@/components/ui";
@@ -115,7 +116,7 @@ const novoSignatario = (nome = "", email = ""): Signatario => ({
 
 const novaCopia = (valor = ""): Copia => ({ chave: crypto.randomUUID(), valor });
 
-type EtapaEnvio = "signatarios" | null;
+type EtapaEnvio = "signatarios" | "editor" | null;
 
 export function PropostaTab({
   negocio,
@@ -151,6 +152,9 @@ export function PropostaTab({
   const [etapaEnvio, setEtapaEnvio] = useState<EtapaEnvio>(null);
   const [signatarios, setSignatarios] = useState<Signatario[]>([]);
   const [copias, setCopias] = useState<Copia[]>([]);
+  const [pdfComercialUrl, setPdfComercialUrl] = useState<string | null>(null);
+  const [camposAssinatura, setCamposAssinatura] = useState<CampoAssinatura[]>([]);
+  const [documentoEditor, setDocumentoEditor] = useState<"comercial" | "tecnica">("comercial");
 
 
   const temCnpj = !!negocio.contato?.cnpj?.trim();
@@ -228,6 +232,7 @@ export function PropostaTab({
     setEtapaEnvio("signatarios");
     setSignatarios([novoSignatario(negocio.contato?.nome || "", negocio.contato?.email || "")]);
     setCopias([]);
+    setCamposAssinatura([]);
     setErro(null);
   };
   // Contrato recem-criado nas Acoes rapidas: abre direto "quem vai assinar",
@@ -242,6 +247,31 @@ export function PropostaTab({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- abrirEnvio so le estado atual do formulario
   }, [abrirEnvioDe, envioAberto, propostas]);
 
+
+  const avancarParaEditor = async () => {
+    const signatariosValidos = signatarios.filter((s) => s.nome.trim() && s.email.trim());
+    if (signatariosValidos.length === 0) {
+      setErro("Adicione pelo menos um signatário com nome e e-mail.");
+      return;
+    }
+    setErro(null);
+
+    const proposta = propostas.find((p) => p.id === editandoEnvioId);
+    if (!proposta?.pdf_comercial_path) {
+      setErro("PDF não encontrado.");
+      return;
+    }
+
+    const supabase = createClient();
+    const { data } = await supabase.storage.from("documentos").createSignedUrl(proposta.pdf_comercial_path, 60 * 30);
+    if (!data?.signedUrl) {
+      setErro("Falha ao carregar PDF.");
+      return;
+    }
+    setPdfComercialUrl(data.signedUrl);
+    setDocumentoEditor("comercial");
+    setEtapaEnvio("editor");
+  };
 
   /**
    * O MESMO TRAVAMENTO DO `handleGerar`, e aqui é pior: a ação é IRREVERSÍVEL.
@@ -258,15 +288,9 @@ export function PropostaTab({
    * vez de duplicar. O que o `catch` acrescenta é dizer isso à pessoa em vez de
    * deixá-la no escuro.
    */
-  // Sem passo de "posicionar assinatura": o servidor acrescenta a página de
-  // assinaturas ao contrato e posiciona cada quadro (como no Softeum CRM).
-  const handleEnviar = async () => {
+  const handleEnviarComCampos = async (campos: CampoAssinatura[]) => {
     if (!editandoEnvioId) return;
     const signatariosValidos = signatarios.filter((s) => s.nome.trim() && s.email.trim());
-    if (signatariosValidos.length === 0) {
-      setErro("Adicione pelo menos um signatário com nome e e-mail.");
-      return;
-    }
 
     setEnviandoId(editandoEnvioId);
     setErro(null);
@@ -282,6 +306,7 @@ export function PropostaTab({
             // depois. Aqui a forma do que sai fica explicita.
             signatarios: signatariosValidos.map(({ nome, email }) => ({ nome, email })),
             copias: copias.map((c) => c.valor).filter((v) => v.trim()),
+            campos_assinatura: campos,
           }),
         }),
         30_000,
@@ -599,11 +624,9 @@ export function PropostaTab({
 
                   {editandoEnvioId === p.id && etapaEnvio === "signatarios" && (
                     <div className="bg-recuo rounded-xl p-4 space-y-3 border border-fio">
-                      <div>
-                        <p className="text-corpo font-semibold text-tinta">Quem vai assinar?</p>
-                        <p className="text-rotulo text-tinta-suave">
-                          A página de assinaturas entra sozinha no fim do contrato, com um quadro para cada pessoa.
-                        </p>
+                      <div className="flex items-center gap-2">
+                        <span className="w-6 h-6 rounded-full bg-acento-solido text-acento-tinta text-rotulo font-medium flex items-center justify-center">1</span>
+                        <p className="text-rotulo font-medium text-tinta-suave">Quem vai assinar?</p>
                       </div>
                       {/* Editado e removido POR CHAVE, nao por indice: com o
                           indice, remover uma linha faz as de baixo mudarem de
@@ -715,17 +738,47 @@ export function PropostaTab({
 
                       <div className="flex items-center gap-2 pt-1">
                         <button
-                          onClick={handleEnviar}
-                          disabled={!!enviandoId}
-                          className="foco flex items-center gap-1.5 px-4 py-2 text-rotulo font-medium text-acento-tinta bg-acento-solido hover:bg-acento-solido-hover rounded-lg disabled:opacity-60"
+                          onClick={avancarParaEditor}
+                          className="foco flex items-center gap-1.5 px-4 py-2 text-rotulo font-medium text-acento-tinta bg-acento-solido hover:bg-acento-solido-hover rounded-lg"
                         >
-                          {enviandoId ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                          {enviandoId ? "Enviando…" : "Enviar para assinatura"}
+                          <FileSignature className="h-3.5 w-3.5" /> Preparar documento
                         </button>
                         <button onClick={() => { setEditandoEnvioId(null); setEtapaEnvio(null); }} className="foco px-3 py-2 text-rotulo font-medium text-tinta-suave hover:bg-recuo rounded-lg">
                           Cancelar
                         </button>
                       </div>
+                    </div>
+                  )}
+
+                  {editandoEnvioId === p.id && etapaEnvio === "editor" && pdfComercialUrl && (
+                    <div className="bg-recuo rounded-xl p-4 border border-fio space-y-3">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="w-6 h-6 rounded-full bg-acento-solido text-acento-tinta text-rotulo font-medium flex items-center justify-center">2</span>
+                        <p className="text-rotulo font-medium text-tinta-suave">Posicione os campos de assinatura no documento</p>
+                        <button
+                          onClick={() => setEtapaEnvio("signatarios")}
+                          className="foco ml-auto text-rotulo text-tinta-suave hover:text-acento font-medium"
+                        >
+                          Voltar
+                        </button>
+                      </div>
+
+                      {erro && <p className="text-rotulo font-medium text-risco bg-risco-fraco rounded-lg px-3 py-2">{erro}</p>}
+
+                      <PdfFieldEditor
+                        pdfUrl={pdfComercialUrl}
+                        documento={documentoEditor}
+                        signatarios={signatarios
+                          .filter((s) => s.nome.trim() && s.email.trim())
+                          .map((s, i) => ({ nome: s.nome, email: s.email, ordem: i + 2 }))}
+                        camposIniciais={camposAssinatura}
+                        onSalvar={(campos) => {
+                          setCamposAssinatura(campos);
+                          handleEnviarComCampos(campos);
+                        }}
+                        onCancelar={() => setEtapaEnvio("signatarios")}
+                        enviando={!!enviandoId}
+                      />
                     </div>
                   )}
 

@@ -7,6 +7,7 @@ import { escaparHtml } from "@/lib/gmail/corpo";
 import { enviarDoTenant } from "@/lib/gmail/enviarDoTenant";
 import { quemAssina } from "@/lib/gmail/caixa";
 import { acrescentarPaginaDeAssinaturas } from "@/lib/assinatura/paginaDeAssinaturas";
+import type { CampoAssinatura } from "@/lib/types";
 
 interface SignatarioEntrada {
   nome: string;
@@ -18,6 +19,16 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   const body = await request.json().catch(() => ({}));
   const signatariosEntrada: SignatarioEntrada[] = Array.isArray(body.signatarios) ? body.signatarios : [];
   const copias: string[] = Array.isArray(body.copias) ? body.copias.filter((c: string) => c && c.trim()) : [];
+  // Os campos que quem enviou posicionou no contrato (o editor da ficha). Só
+  // entra o que tem forma de campo: frações da página entre 0 e 1.
+  const camposPosicionados: CampoAssinatura[] = (Array.isArray(body.campos_assinatura) ? body.campos_assinatura : []).filter(
+    (c: CampoAssinatura) =>
+      c &&
+      Number.isInteger(c.pagina) &&
+      c.pagina >= 1 &&
+      Number.isInteger(c.signatario_ordem) &&
+      [c.x, c.y, c.largura, c.altura].every((v) => typeof v === "number" && v >= 0 && v <= 1),
+  );
 
   const supabase = await createClient();
   const {
@@ -117,22 +128,28 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (erroArquivo || !contratoArquivo) {
     return NextResponse.json({ error: "Falha ao carregar o PDF do contrato." }, { status: 500 });
   }
-  // Ninguém posiciona assinatura à mão: o contrato ganha uma página de
-  // assinaturas no fim, com um quadro por signatário, e os campos saem
-  // posicionados nela (como no Softeum CRM).
-  const { pdf: contratoParaAssinar, campos } = await acrescentarPaginaDeAssinaturas(
-    new Uint8Array(await contratoArquivo.arrayBuffer()),
-    [
-      {
-        ordem: 1,
-        nome: usuarioAtual?.nome || "Softeum",
-        email: usuarioAtual?.email || "contato@softeum.com.br",
-        papel: "softeum",
-      },
-      ...signatariosCriados.map((s) => ({ ordem: s.ordem ?? 2, nome: s.nome, email: s.email, papel: "cliente" as const })),
-    ],
-    `Contrato ${proposta.numero}${negocio?.contato?.empresa ? ` · ${negocio.contato.empresa}` : ""}`,
-  );
+  // Quem envia posiciona as assinaturas no contrato (como no sistema de
+  // antes). Sem nenhum campo posicionado, o contrato ganha a página de
+  // assinaturas automática no fim, para nunca sair sem lugar de assinar.
+  let contratoParaAssinar = new Uint8Array(await contratoArquivo.arrayBuffer());
+  let campos: CampoAssinatura[] = camposPosicionados.map((c) => ({ ...c, documento: "comercial" as const, tipo: "assinatura" as const }));
+  if (campos.length === 0) {
+    const automatico = await acrescentarPaginaDeAssinaturas(
+      contratoParaAssinar,
+      [
+        {
+          ordem: 1,
+          nome: usuarioAtual?.nome || "Softeum",
+          email: usuarioAtual?.email || "contato@softeum.com.br",
+          papel: "softeum",
+        },
+        ...signatariosCriados.map((s) => ({ ordem: s.ordem ?? 2, nome: s.nome, email: s.email, papel: "cliente" as const })),
+      ],
+      `Contrato ${proposta.numero}${negocio?.contato?.empresa ? ` · ${negocio.contato.empresa}` : ""}`,
+    );
+    contratoParaAssinar = new Uint8Array(automatico.pdf);
+    campos = automatico.campos;
+  }
   await admin.from("envelopes").update({ campos_assinatura: campos }).eq("id", envelope.id);
 
   const origin = process.env.NEXT_PUBLIC_APP_URL || new URL(request.url).origin;
