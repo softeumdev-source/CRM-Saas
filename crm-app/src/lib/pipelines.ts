@@ -205,3 +205,19 @@ export async function carregarFunilDeOrigem(
   return data ?? null;
 }
 
+
+/**
+ * O que o admin pode mudar numa etapa em Configurações › Etapas do funil:
+ * nome, cor e probabilidade. A ORDEM e a FUNCAO ficam de fora de proposito —
+ * a entrega SDR → vendedor casa as etapas dos dois funis pela ordem
+ * (`destinoDaEntrega`), e o fluxo (nutricao, retorno, entrega) pela funcao.
+ * Trocar qualquer um dos dois pela tela quebraria a passagem do lead sem aviso.
+ */
+export async function atualizarEtapa(
+  supabase: Cliente,
+  id: string,
+  campos: { nome: string; cor: string | null; probabilidade: number | null },
+): Promise<string | null> {
+  const { error } = await supabase.from("etapas_pipeline").update(campos).eq("id", id);
+  return error ? error.message : null;
+}

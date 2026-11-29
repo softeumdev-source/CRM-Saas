@@ -58,7 +58,7 @@ export default async function AdminPage({
   // Os números do admin são os do funil de vendas. Quando o board do SDR
   // existir (Fase 4) ele terá as métricas dele; misturar os dois aqui mudaria
   // toda taxa de conversão do vendedor sem ninguém pedir.
-  const pipeline = await carregarPipeline(supabase);
+  const [pipeline, pipelineSdr] = await Promise.all([carregarPipeline(supabase), carregarPipeline(supabase, "sdr")]);
 
   const [{ data: usuarios }, { data: convites }, { data: planos }, { data: negocios }, etapas, { data: contatosSemDono }, { data: contatosComDono }, { data: historicoEtapas }, { data: solicitacoesDesconto }, { data: preferenciasAgenda }, { data: negociosAbertos }] = await Promise.all([
     supabase.from("usuarios").select("*").order("criado_em"),
@@ -102,8 +102,16 @@ export default async function AdminPage({
       .limit(TETO_NEGOCIOS_ABERTOS),
   ]);
 
+  // Configurações › Etapas do funil: o de vendas e, se existir, o do SDR.
+  const etapasSdr = pipelineSdr ? await carregarEtapas(supabase, pipelineSdr.id) : [];
+  const funisDasEtapas = [
+    ...(pipeline ? [{ id: pipeline.id, nome: pipeline.nome, etapas }] : []),
+    ...(pipelineSdr ? [{ id: pipelineSdr.id, nome: pipelineSdr.nome, etapas: etapasSdr }] : []),
+  ];
+
   return (
     <AdminClient
+      funisDasEtapas={funisDasEtapas}
       usuarios={usuarios || []}
       convites={convites || []}
       planos={planos || []}

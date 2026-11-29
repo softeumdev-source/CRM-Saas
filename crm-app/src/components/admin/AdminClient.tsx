@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { Users, BarChart3, Package, UserSquare2, LineChart, BadgePercent, Send, Plug } from "lucide-react";
+import { Users, BarChart3, Package, UserSquare2, LineChart, BadgePercent, Send, Plug, Columns3 } from "lucide-react";
 import { assinarRealtime } from "@/lib/supabase/realtime";
 import type { Convite, EtapaPipeline, NegocioComRelacoes, Plano, Usuario, Contato, SolicitacaoDescontoComRelacoes } from "@/lib/types";
 import { ehDoTime, operaNegocios } from "@/lib/types";
@@ -15,7 +15,8 @@ import { DesempenhoTab } from "@/components/admin/DesempenhoTab";
 import { DescontosTab } from "@/components/admin/DescontosTab";
 import { CadenciasTab } from "@/components/admin/CadenciasTab";
 import { IntegracoesTab } from "@/components/admin/IntegracoesTab";
-import { Abas, BarraDoTopo, PainelDaAba, useAbaNaUrl, useIdDeAbas } from "@/components/ui";
+import { EtapasTab, type FunilDasEtapas } from "@/components/admin/EtapasTab";
+import { BarraDoTopo, useAbaNaUrl } from "@/components/ui";
 import type { AbaAdmin } from "@/components/admin/abas";
 
 /**
@@ -29,15 +30,16 @@ import type { AbaAdmin } from "@/components/admin/abas";
  * anterior dava, e que eu não podia perder ao separar os arquivos.
  */
 const ABAS_COM_ICONE = [
-  { chave: "desempenho", rotulo: "Desempenho", icone: LineChart },
-  { chave: "vendedores", rotulo: "Time", icone: Users },
-  { chave: "funil", rotulo: "Funil do vendedor", icone: BarChart3 },
-  { chave: "planos", rotulo: "Planos", icone: Package },
-  { chave: "leads", rotulo: "Leads", icone: UserSquare2 },
-  { chave: "descontos", rotulo: "Descontos", icone: BadgePercent },
-  { chave: "cadencias", rotulo: "Cadências", icone: Send },
-  { chave: "integracoes", rotulo: "Integrações", icone: Plug },
-] as const satisfies readonly { chave: AbaAdmin; rotulo: string; icone: typeof Users }[];
+  { chave: "desempenho", rotulo: "Desempenho", icone: LineChart, grupo: "Visão geral", descricao: "Resultado do time: pipeline, ganhos, conversão e ciclo de venda." },
+  { chave: "funil", rotulo: "Funil do vendedor", icone: BarChart3, grupo: "Visão geral", descricao: "Onde estão os negócios de cada vendedor, etapa por etapa." },
+  { chave: "vendedores", rotulo: "Time", icone: Users, grupo: "Equipe e leads", descricao: "Quem usa o CRM, o papel de cada um e os convites pendentes." },
+  { chave: "leads", rotulo: "Leads", icone: UserSquare2, grupo: "Equipe e leads", descricao: "Distribua os leads sem dono e mande contatos para a prospecção." },
+  { chave: "planos", rotulo: "Planos e preços", icone: Package, grupo: "Vendas", descricao: "Planos e valores padrão usados na Proposta Comercial e no contrato." },
+  { chave: "descontos", rotulo: "Descontos", icone: BadgePercent, grupo: "Vendas", descricao: "Pedidos de desconto abaixo do piso, para aprovar ou recusar." },
+  { chave: "etapas", rotulo: "Etapas do funil", icone: Columns3, grupo: "Vendas", descricao: "Nome, cor e probabilidade de cada etapa do quadro." },
+  { chave: "cadencias", rotulo: "Cadência de prospecção", icone: Send, grupo: "Prospecção e e-mail", descricao: "Os e-mails do robô, os horários de envio e o limite diário." },
+  { chave: "integracoes", rotulo: "E-mail e agenda", icone: Plug, grupo: "Prospecção e e-mail", descricao: "Conta Google para enviar e-mails, ler respostas e marcar reuniões." },
+] as const satisfies readonly { chave: AbaAdmin; rotulo: string; icone: typeof Users; grupo: string; descricao: string }[];
 
 
 export function AdminClient({
@@ -54,6 +56,7 @@ export function AdminClient({
   preferenciasAgenda,
   negociosAbertos,
   usuarioAtual,
+  funisDasEtapas = [],
   abaInicial = "desempenho",
 }: {
   usuarios: Usuario[];
@@ -71,11 +74,11 @@ export function AdminClient({
   preferenciasAgenda: Tables<"preferencias_agenda"> | null;
   negociosAbertos: { contato_id: string | null; pipeline: { chave: string; nome: string } | null }[];
   usuarioAtual: Usuario;
+  funisDasEtapas?: FunilDasEtapas[];
 }) {
   // Estado da aba na URL: F5 e link compartilhado caem na mesma aba. Antes o
   // admin inteiro nao tinha uma unica leitura de query string.
   const [aba, setAba] = useAbaNaUrl<AbaAdmin>(abaInicial);
-  const idDasAbas = useIdDeAbas("admin");
   const router = useRouter();
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -113,71 +116,97 @@ export function AdminClient({
   const membrosAtivos = membros.filter((u) => u.ativo !== false);
   const descontosPendentes = (solicitacoesDesconto || []).filter((s) => s.status === "pendente").length;
 
+  const contagem = (chave: AbaAdmin) =>
+    chave === "vendedores" ? membrosAtivos.length
+    : chave === "planos" ? planos.length
+    : chave === "leads" ? contatosSemDono.length
+    : chave === "descontos" && descontosPendentes > 0 ? descontosPendentes
+    : undefined;
+  const atual = ABAS_COM_ICONE.find((a) => a.chave === aba) ?? ABAS_COM_ICONE[0];
+  const grupos = [...new Set(ABAS_COM_ICONE.map((a) => a.grupo))];
+
+  // Como no Softeum CRM: a lista de secoes a esquerda e a secao aberta a
+  // direita, com o nome e o que ela faz no topo.
   return (
-    // O cabeçalho NÃO é um cartão. Cartão é conteúdo; isto é o "onde estou" da
-    // página, e antes ele acumulava quatro papéis numa caixa só — um selo de
-    // eyebrow, um título de 28px, um parágrafo de duas linhas e o trilho de 8
-    // abas espremido ao lado. Agora o título fica sobre o fundo da página e as
-    // abas ganham a própria linha, que é o que elas são: navegação.
     <div className="flex flex-1 flex-col">
-    <BarraDoTopo titulo="Configurações" />
-    <div className="max-w-pagina mx-auto w-full px-4 sm:px-6 py-6">
-      <header className="mb-5">
-        <h2 className="text-titulo font-semibold text-tinta">Configurações</h2>
-        {/* `text-display` era gasto aqui numa frase estática. Ele existe para
-            "um número que é o assunto da tela" — e quem usa isso é o
-            Desempenho, não um rótulo que nunca muda. */}
-        <p className="text-corpo text-tinta-suave mt-1">
-          O time, o funil, os planos das propostas e a distribuição dos leads.
-        </p>
-      </header>
+      <BarraDoTopo titulo="Configurações" />
+      <div className="max-w-pagina mx-auto w-full px-4 sm:px-6 py-6">
+        <header className="mb-5">
+          <h2 className="text-titulo font-semibold text-tinta">Configurações</h2>
+          <p className="text-corpo text-tinta-suave mt-1">
+            O time, os leads, os planos das propostas, o funil e o robô de prospecção.
+          </p>
+        </header>
 
-      <div className="mb-6 border-b border-fio pb-px">
-        <Abas
-          abas={ABAS_COM_ICONE.map((a) => ({
-            ...a,
-            contagem:
-              a.chave === "vendedores" ? membrosAtivos.length
-              : a.chave === "planos" ? planos.length
-              : a.chave === "leads" ? contatosSemDono.length
-              : a.chave === "descontos" && descontosPendentes > 0 ? descontosPendentes
-              : undefined,
-            alerta: a.chave === "descontos" && descontosPendentes > 0,
-          }))}
-          valor={aba}
-          aoTrocar={setAba}
-          idBase={idDasAbas}
-        />
+        <div className="grid items-start gap-5 lg:grid-cols-[232px_minmax(0,1fr)]">
+          <nav
+            aria-label="Seções das configurações"
+            className="min-w-0 rounded-2xl border border-fio bg-superficie p-2 lg:sticky lg:top-4"
+          >
+            {/* No celular as secoes viram uma faixa rolavel; no desktop, a lista. */}
+            <div className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+              {grupos.map((g) => (
+                <div key={g} className="contents lg:block lg:pb-1.5">
+                  <p className="hidden px-3 pb-1 pt-2.5 text-rotulo font-semibold uppercase tracking-wide text-tinta-fraca lg:block">
+                    {g}
+                  </p>
+                  {ABAS_COM_ICONE.filter((a) => a.grupo === g).map((a) => {
+                    const Icone = a.icone;
+                    const ativa = a.chave === aba;
+                    const n = contagem(a.chave);
+                    return (
+                      <button
+                        key={a.chave}
+                        type="button"
+                        onClick={() => setAba(a.chave)}
+                        aria-current={ativa ? "page" : undefined}
+                        className={`foco flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-left text-corpo transition-colors duration-150 ease-out lg:w-full lg:shrink ${
+                          ativa ? "bg-acento-fraco font-semibold text-acento" : "font-medium text-tinta-suave hover:bg-recuo hover:text-tinta"
+                        }`}
+                      >
+                        <Icone className="h-4 w-4 shrink-0" aria-hidden />
+                        <span className="flex-1">{a.rotulo}</span>
+                        {n !== undefined && (
+                          <span
+                            className={`rounded-full px-1.5 text-rotulo font-semibold tabular ${
+                              a.chave === "descontos" ? "bg-alerta-fraco text-alerta" : "bg-recuo text-tinta-suave"
+                            }`}
+                          >
+                            {n}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </nav>
+
+          <section aria-labelledby="secao-atual" className="min-w-0">
+            <div className="mb-4">
+              <h3 id="secao-atual" className="text-corpo-lg font-semibold text-tinta">{atual.rotulo}</h3>
+              <p className="text-corpo text-tinta-suave">{atual.descricao}</p>
+            </div>
+
+            {aba === "desempenho" && (
+              <DesempenhoTab vendedores={vendedoresAtivos} negocios={negocios} etapas={etapas} historicoEtapas={historicoEtapas || []} />
+            )}
+            {aba === "vendedores" && (
+              <VendedoresTab membros={membros} convites={convites} negocios={negocios} usuarioAtual={usuarioAtual} />
+            )}
+            {aba === "funil" && <FunilTab vendedores={vendedoresAtivos} negocios={negocios} etapas={etapas} />}
+            {aba === "planos" && <PlanosTab planosIniciais={planos} tenantId={usuarioAtual.tenant_id} />}
+            {aba === "cadencias" && <CadenciasTab />}
+            {aba === "integracoes" && <IntegracoesTab usuarioAtual={usuarioAtual} preferenciasAgenda={preferenciasAgenda} />}
+            {aba === "leads" && (
+              <LeadsTab vendedores={vendedoresAtivos} contatosSemDonoIniciais={contatosSemDono} teto={tetoLeadsSemDono} contatosComDonoIniciais={contatosComDono || []} usuarioAtual={usuarioAtual} negociosAbertos={negociosAbertos} />
+            )}
+            {aba === "descontos" && <DescontosTab solicitacoesIniciais={solicitacoesDesconto || []} />}
+            {aba === "etapas" && <EtapasTab funis={funisDasEtapas} />}
+          </section>
+        </div>
       </div>
-
-      {/* `PainelDaAba` estava construído e não ligado: as 8 abas apontavam
-          `aria-controls` para elementos que não existiam. Um leitor de tela
-          seguia o vínculo e não achava nada. */}
-      <PainelDaAba idBase={idDasAbas} chave="desempenho" ativa={aba === "desempenho"}>
-        <DesempenhoTab vendedores={vendedoresAtivos} negocios={negocios} etapas={etapas} historicoEtapas={historicoEtapas || []} />
-      </PainelDaAba>
-      <PainelDaAba idBase={idDasAbas} chave="vendedores" ativa={aba === "vendedores"}>
-        <VendedoresTab membros={membros} convites={convites} negocios={negocios} usuarioAtual={usuarioAtual} />
-      </PainelDaAba>
-      <PainelDaAba idBase={idDasAbas} chave="funil" ativa={aba === "funil"}>
-        <FunilTab vendedores={vendedoresAtivos} negocios={negocios} etapas={etapas} />
-      </PainelDaAba>
-      <PainelDaAba idBase={idDasAbas} chave="planos" ativa={aba === "planos"}>
-        <PlanosTab planosIniciais={planos} tenantId={usuarioAtual.tenant_id} />
-      </PainelDaAba>
-      <PainelDaAba idBase={idDasAbas} chave="cadencias" ativa={aba === "cadencias"}>
-        <CadenciasTab />
-      </PainelDaAba>
-      <PainelDaAba idBase={idDasAbas} chave="integracoes" ativa={aba === "integracoes"}>
-        <IntegracoesTab usuarioAtual={usuarioAtual} preferenciasAgenda={preferenciasAgenda} />
-      </PainelDaAba>
-      <PainelDaAba idBase={idDasAbas} chave="leads" ativa={aba === "leads"}>
-        <LeadsTab vendedores={vendedoresAtivos} contatosSemDonoIniciais={contatosSemDono} teto={tetoLeadsSemDono} contatosComDonoIniciais={contatosComDono || []} usuarioAtual={usuarioAtual} negociosAbertos={negociosAbertos} />
-      </PainelDaAba>
-      <PainelDaAba idBase={idDasAbas} chave="descontos" ativa={aba === "descontos"}>
-        <DescontosTab solicitacoesIniciais={solicitacoesDesconto || []} />
-      </PainelDaAba>
-    </div>
     </div>
   );
 }
