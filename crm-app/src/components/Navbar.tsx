@@ -23,6 +23,8 @@ import {
   Inbox,
   Moon,
   Sun,
+  FileText,
+  Mail,
 } from "lucide-react";
 
 type UsuarioComTenant = Usuario & { tenant: { nome: string; cor_primaria: string | null } | null };
@@ -135,8 +137,10 @@ export function Navbar({ usuario }: { usuario: UsuarioComTenant }) {
     });
   }
   links.push(
-    { href: "/lista", label: "Lista de Leads", icon: ListFilter },
+    { href: "/propostas", label: "Propostas", icon: FileText },
     { href: "/assinaturas", label: "Assinaturas", icon: FileSignature },
+    { href: "/emails", label: "E-mails", icon: Mail },
+    { href: "/lista", label: "Lista de Leads", icon: ListFilter },
   );
   if (usuario.role === "admin") {
     links.push({ href: "/admin", label: "Configurações", icon: Settings });
