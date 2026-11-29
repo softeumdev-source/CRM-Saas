@@ -80,7 +80,7 @@ export type DocumentosAssinados = {
 export type EnvelopePublico = {
   signatario: { id: string; nome: string; email: string; papel: string; status: string; ordem: number };
   envelope: { id: string; status: string; campos_assinatura: CampoAssinatura[] | null };
-  outros_signatarios: { nome: string; papel: string; status: string }[];
+  outros_signatarios: { nome: string; papel: string; status: string; ordem?: number; assinado_em?: string | null }[];
   documentos_assinados?: DocumentosAssinados | null;
   proposta: {
     numero: string;

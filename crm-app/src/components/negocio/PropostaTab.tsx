@@ -18,6 +18,7 @@ import {
   ThumbsUp,
   ThumbsDown,
 } from "lucide-react";
+import { ResumoDaAssinatura } from "@/components/assinatura/ResumoDaAssinatura";
 import { useEstadoDaProp } from "@/lib/estadoDaProp";
 import { createClient } from "@/lib/supabase/client";
 import { comPrazo } from "@/lib/prazo";
@@ -27,7 +28,7 @@ import type { NegocioComRelacoes, Plano, PropostaComRelacoes, SolicitacaoDescont
 import { formatarMoeda, ROTULO_PAPEL_SIGNATARIO } from "@/lib/types";
 import type { TipoDocumento } from "@/lib/documentos/campos";
 import { abrirPdf } from "@/lib/storage";
-import { Botao, Confirmar, Ponto, Selo, type Tom } from "@/components/ui";
+import { Botao, Confirmar, Selo, type Tom } from "@/components/ui";
 
 /**
  * Remove propostas repetidas mantendo a primeira ocorrência (a mais recente).
@@ -61,6 +62,14 @@ const ROTULO_STATUS: Record<string, string> = {
   recusada: "Recusada",
   assinada: "Assinada",
   cancelada: "Cancelada",
+};
+
+/** O contrato fala de assinatura, não de envio. */
+const ROTULO_CONTRATO: Record<string, string> = {
+  rascunho: "Pronto para enviar",
+  enviada: "Aguardando assinatura",
+  assinada: "Assinado",
+  cancelada: "Cancelado",
 };
 
 const VALIDADE_PROPOSTA_DIAS = 30;
@@ -538,7 +547,9 @@ export function PropostaTab({
                           ))}
                         </select>
                       ) : (
-                        <Selo tom={STATUS_TOM[p.status] ?? "neutro"}>{ROTULO_STATUS[p.status] ?? p.status}</Selo>
+                        <Selo tom={STATUS_TOM[p.status] ?? "neutro"}>
+                          {ehContrato ? ROTULO_CONTRATO[p.status] ?? p.status : ROTULO_STATUS[p.status] ?? p.status}
+                        </Selo>
                       )}
                     </div>
                   </div>
@@ -719,18 +730,8 @@ export function PropostaTab({
                   )}
 
                   {envelope && (
-                    <div className="bg-recuo rounded-xl p-3 space-y-1.5">
-                      <p className="text-rotulo font-medium uppercase text-tinta-fraca flex items-center gap-1.5">
-                        {/* Era um `animate-ping`: laco infinito, proibido pelo
-                            DESIGN.md — num CRM aberto o dia todo o pisca-pisca
-                            para de significar qualquer coisa depois do primeiro
-                            minuto. O <Ponto> do sistema diz "ao vivo" parado, e
-                            a frase ao lado continua dizendo em palavras (o ponto
-                            e `aria-hidden`, entao nada se perde no leitor de
-                            tela). */}
-                        <Ponto tom="ok" />
-                        Status da assinatura (tempo real)
-                      </p>
+                    <div className="bg-recuo rounded-xl p-3 space-y-2">
+                      <ResumoDaAssinatura status={envelope.status} signatarios={envelope.signatarios || []} />
                       {/* QUEM ESTÁ NA VEZ. A assinatura passou a ser em
                           sequência: só o primeiro cliente recebe o link no
                           envio, e cada um seguinte só recebe quando o anterior

@@ -44,6 +44,14 @@ const SITUACAO: Record<string, [string, Tom]> = {
   cancelada: ["Cancelada", "risco"],
 };
 
+/** O contrato fala de assinatura, não de envio. */
+const SITUACAO_CONTRATO: Record<string, [string, Tom]> = {
+  rascunho: ["Pronto para enviar", "neutro"],
+  enviada: ["Aguardando assinatura", "alerta"],
+  assinada: ["Assinado", "ok"],
+  cancelada: ["Cancelado", "risco"],
+};
+
 const FILTROS = [
   ["todas", "Todas"],
   ["comerciais", "Propostas comerciais"],
@@ -168,7 +176,8 @@ export function PropostasClient({ propostas }: { propostas: LinhaDaProposta[] })
                 </thead>
                 <tbody className="divide-y divide-fio">
                   {linhas.map((p) => {
-                    const [rotulo, tom] = SITUACAO[p.status] ?? [p.status, "neutro" as Tom];
+                    const [rotulo, tom] =
+                      (ehContrato(p) ? SITUACAO_CONTRATO[p.status] : SITUACAO[p.status]) ?? [p.status, "neutro" as Tom];
                     const abrir = () => p.negocio && router.push(`/negocios/${p.negocio.id}?tab=proposta`);
                     return (
                       <tr

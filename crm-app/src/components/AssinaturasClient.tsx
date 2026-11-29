@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Clock, XCircle, FileSignature, Download, Search, Eye, Ban } from "lucide-react";
+import { CheckCircle2, FileSignature, Download, Search, Eye, Ban } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { assinarRealtime } from "@/lib/supabase/realtime";
 import { abrirPdf } from "@/lib/storage";
 import type { EnvelopeComRelacoes } from "@/lib/types";
 import { BarraDoTopo, CabecalhoDaPagina, atrasoDaCascata } from "@/components/ui";
+import { ResumoDaAssinatura } from "@/components/assinatura/ResumoDaAssinatura";
 
 /**
  * `signatarios.papel` guarda o enum do banco — medido: só "cliente" e
@@ -136,28 +137,17 @@ export function AssinaturasClient({ envelopesIniciais }: { envelopesIniciais: En
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <div>
                     <p className="font-semibold text-corpo text-tinta">
-                      {negocio?.contato?.empresa || negocio?.contato?.nome} — Proposta {env.proposta?.numero}
+                      {negocio?.contato?.empresa || negocio?.contato?.nome} — {env.proposta?.documento === "contrato" ? "Contrato" : "Proposta"} {env.proposta?.numero}
                     </p>
                     <p className="text-rotulo text-tinta-suave">Vendedor: {negocio?.responsavel?.nome || "—"}</p>
                   </div>
-                  <span
-                    className={`flex items-center gap-1.5 px-3 py-1 text-rotulo font-medium rounded-full ${
-                      env.status === "concluido"
-                        ? "bg-ok-fraco text-ok"
-                        : env.status === "cancelado"
-                          ? "bg-recuo text-tinta-suave"
-                          : "bg-alerta-fraco text-alerta"
-                    }`}
-                  >
-                    {env.status === "concluido" ? <CheckCircle2 className="h-3.5 w-3.5" /> : env.status === "cancelado" ? <XCircle className="h-3.5 w-3.5" /> : env.status === "aguardando" ? <Eye className="h-3.5 w-3.5" /> : <Clock className="h-3.5 w-3.5" />}
-                    {env.status === "concluido"
-                      ? "Concluído"
-                      : env.status === "cancelado"
-                        ? "Cancelado"
-                        : env.status === "aguardando"
-                          ? "Cliente visualizou"
-                          : "Enviado"}
+                  <span className="text-rotulo text-tinta-fraca">
+                    {env.proposta?.documento === "contrato" ? "Contrato" : "Proposta"} enviado em{" "}
+                    {env.criado_em ? new Date(env.criado_em).toLocaleDateString("pt-BR") : "—"}
                   </span>
+                </div>
+                <div className="mt-2">
+                  <ResumoDaAssinatura status={env.status} signatarios={env.signatarios || []} compacto />
                 </div>
                 <div className="flex flex-wrap gap-2 mt-2">
                   {[...(env.signatarios || [])]

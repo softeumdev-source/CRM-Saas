@@ -1,61 +1,52 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CheckCircle2, Circle, Clock, FileText, Loader2, PenLine, ShieldCheck } from "lucide-react";
 import { SignaturePad } from "@/components/SignaturePad";
-import { PdfSignViewer } from "@/components/PdfSignViewer";
-import type { CampoAssinatura } from "@/lib/types";
-import type { DocumentosAssinados, EnvelopePublico } from "@/lib/types";
+import {
+  DocumentoComCampos,
+  type AssinaturaAdotada,
+  type ControleDoDocumento,
+} from "@/components/assinatura/DocumentoComCampos";
+import type { CampoAssinatura, DocumentosAssinados, EnvelopePublico } from "@/lib/types";
 import { mensagemDoErro } from "@/lib/erros";
 import { Modal, Segmentado } from "@/components/ui";
-import {
-  FileSignature,
-  CheckCircle2,
-  Loader2,
-  FileText,
-  ShieldCheck,
-  Building2,
-  ChevronDown,
-  ChevronUp,
-} from "lucide-react";
 
 /**
- * O CNPJ e gravado como o vendedor digitou e sai cru nesta tela. Aqui e o
- * unico lugar do produto que uma pessoa de fora le, e o que ela faz com esse
- * numero e CONFERIR se e a empresa dela antes de assinar — sem os pontos e a
- * barra, conferir 14 digitos vira soletracao.
+ * A tela de quem assina, no estilo DocuSign:
  *
- * So formata com 14 digitos exatos. Cadastro incompleto ou fora do padrao sai
- * inteiro, do jeito que foi digitado: numa tela de assinatura, esconder o valor
- * real e pior do que mostra-lo torto.
+ * 1. Uma barra no topo diz o que fazer e quanto falta ("1 de 2 campos").
+ *    "Começar" e "Próximo" levam até o próximo campo amarelo.
+ * 2. O documento inteiro, rolando, com os campos desta pessoa marcados em
+ *    amarelo. Clicar no primeiro abre "Adotar assinatura" (digitada ou
+ *    desenhada); os seguintes recebem a mesma assinatura com um clique.
+ * 3. Com todos os campos assinados, "Concluir" pede o aceite e registra.
+ *
+ * Quem já assinou e quem falta fica sempre à vista na faixa de signatários.
  */
+
 function formatarCnpj(cnpj: string): string {
-  const digitos = (cnpj || "").replace(/\D/g, "");
-  if (digitos.length !== 14) return cnpj;
-  return digitos.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
+  const d = (cnpj || "").replace(/\D/g, "");
+  return d.length === 14 ? d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5") : cnpj;
 }
+
+const PAPEL: Record<string, string> = { softeum: "Softeum", cliente: "Cliente" };
 
 export default function AssinarPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
   const [dados, setDados] = useState<EnvelopePublico | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
-  const [modoAssinatura, setModoAssinatura] = useState<"desenhada" | "digitada">("digitada");
-  const [nomeDigitado, setNomeDigitado] = useState("");
-  const [assinaturaDesenhada, setAssinaturaDesenhada] = useState<string | null>(null);
-  const [aceite, setAceite] = useState(false);
-  const [enviando, setEnviando] = useState(false);
   const [concluido, setConcluido] = useState(false);
-  const [modalAssinatura, setModalAssinatura] = useState(false);
-  const [tecnicaAberta, setTecnicaAberta] = useState(false);
   const [docsAssinados, setDocsAssinados] = useState<DocumentosAssinados | null>(null);
 
-  // A CARGA PASSA PELO SERVIDOR, e não é preferência de arquitetura: é o IP.
-  //
-  // Aqui era `createAnonClient().rpc("obter_envelope_publico", ...)`, chamado
-  // do navegador. O banco não tem como saber o endereço de quem chamou, então o
-  // "visualizado em" do certificado era uma data sem ninguém atrás dela. A rota
-  // recebe `x-forwarded-for` e `user-agent` e repassa — a mesma fonte que a
-  // assinatura já usava, o que deixa as duas provas comparáveis.
+  const [assinatura, setAssinatura] = useState<AssinaturaAdotada | null>(null);
+  const [preenchidos, setPreenchidos] = useState<Set<string>>(new Set());
+  const [adotando, setAdotando] = useState<CampoAssinatura | null>(null);
+  const [finalizando, setFinalizando] = useState(false);
+  const [semVisualizador, setSemVisualizador] = useState(false);
+  const documento = useRef<ControleDoDocumento>(null);
+
   useEffect(() => {
     let vivo = true;
     fetch(`/api/assinar/${token}`, { cache: "no-store" })
@@ -67,12 +58,8 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
           setErro(corpo?.error || "Link inválido ou expirado.");
           return;
         }
-        // A RPC devolve `json`, então o tipo gerado é `Json` e o cast é
-        // inevitável. Feito UMA vez, num tipo com nome: tudo abaixo é lido com
-        // conferência, em vez de cada leitura ser um `any` solto.
         const envelope = corpo as EnvelopePublico;
         setDados(envelope);
-        setNomeDigitado(envelope.signatario.nome);
         if (envelope.signatario.status === "assinado") setConcluido(true);
         if (envelope.documentos_assinados) setDocsAssinados(envelope.documentos_assinados);
       })
@@ -86,292 +73,466 @@ export default function AssinarPage({ params }: { params: Promise<{ token: strin
     };
   }, [token]);
 
-  const handleAssinar = async () => {
-    if (!aceite) return;
-    const assinaturaDados = modoAssinatura === "digitada" ? nomeDigitado.trim() : assinaturaDesenhada;
-    if (!assinaturaDados) return;
+  const minhaOrdem = dados?.signatario.ordem ?? 2;
+  const meusCampos = useMemo(
+    () =>
+      (dados?.envelope.campos_assinatura || [])
+        .filter((c) => c.signatario_ordem === minhaOrdem && c.documento === "comercial")
+        .sort((a, b) => a.pagina - b.pagina || a.y - b.y),
+    [dados, minhaOrdem],
+  );
+  const signatarios = useMemo(
+    () =>
+      (dados?.outros_signatarios || []).map((s, i) => ({
+        ordem: s.ordem ?? i + 1,
+        nome: s.nome,
+        papel: s.papel,
+        assinou: s.status === "assinado",
+        eu: (s.ordem ?? i + 1) === minhaOrdem,
+      })),
+    [dados, minhaOrdem],
+  );
+  const faltam = meusCampos.filter((c) => !preenchidos.has(c.id));
+  // Sem campos (envelope antigo) ou sem visualizador: um só "Assinar".
+  const modoSimples = meusCampos.length === 0 || semVisualizador;
+  const tudoPronto = modoSimples ? !!assinatura : faltam.length === 0 && !!assinatura;
 
-    setErro(null);
-    setEnviando(true);
-    try {
-      const resp = await fetch(`/api/assinar/${token}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          tipo: modoAssinatura,
-          dados: assinaturaDados,
-        }),
-      });
-      if (!resp.ok) {
-        const err = await resp.json().catch(() => ({ error: "Erro de conexão." }));
-        setErro(err.error || "Falha ao registrar assinatura.");
-        setEnviando(false);
-        return;
-      }
-      const resultado = await resp.json().catch(() => null);
-      if (resultado?.documentos_assinados) setDocsAssinados(resultado.documentos_assinados);
-      setModalAssinatura(false);
-      setConcluido(true);
-    } catch {
-      setErro("Erro de conexão. Verifique sua internet e tente novamente.");
+  const aoFalhar = useCallback(() => setSemVisualizador(true), []);
+
+  function irParaProximo() {
+    const proximo = faltam[0];
+    if (proximo) documento.current?.irParaCampo(proximo.id);
+  }
+
+  function clicarCampo(campo: CampoAssinatura) {
+    if (!assinatura) {
+      setAdotando(campo);
+      return;
     }
-    setEnviando(false);
-  };
+    // Já adotou: um clique aplica a mesma assinatura (e outro, se já
+    // aplicada, deixa trocar a assinatura).
+    if (preenchidos.has(campo.id)) {
+      setAdotando(campo);
+      return;
+    }
+    const novos = new Set(preenchidos).add(campo.id);
+    setPreenchidos(novos);
+    const proximo = meusCampos.find((c) => !novos.has(c.id));
+    if (proximo) setTimeout(() => documento.current?.irParaCampo(proximo.id), 250);
+  }
 
   if (carregando) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-recuo">
+      <div className="flex min-h-screen items-center justify-center bg-[#eef1f5]">
         <Loader2 className="h-6 w-6 animate-spin text-acento" />
       </div>
     );
   }
-
   if (erro && !dados) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-recuo p-4">
-        <div className="bg-superficie rounded-2xl border border-fio p-8 max-w-md text-center shadow-cartao">
-          <ShieldCheck className="h-10 w-10 text-risco mx-auto mb-3" />
+      <div className="flex min-h-screen items-center justify-center bg-[#eef1f5] p-4">
+        <div className="max-w-md rounded-2xl border border-fio bg-superficie p-8 text-center shadow-cartao">
+          <ShieldCheck className="mx-auto mb-3 h-10 w-10 text-risco" />
           <p className="text-corpo font-semibold text-tinta">{erro}</p>
         </div>
       </div>
     );
   }
-
   if (!dados) return null;
 
-  // O que se assina: o contrato (fluxo atual) ou a proposta (envelopes antigos).
   const ehContrato = dados.proposta.documento === "contrato";
-  const nomeDoDocumento = ehContrato ? "Contrato" : "Proposta Comercial";
-
-  const comercialUrl = `/api/pdf-publico/${token}/comercial.pdf`;
-  const tecnicaUrl = `/api/pdf-publico/${token}/tecnica.pdf`;
-  const campos: CampoAssinatura[] = dados.envelope.campos_assinatura || [];
-  const temCamposPosicionados = campos.length > 0;
-  const signatarioOrdem = dados.signatario.ordem ?? 2;
-
-  const painelAssinatura = (
-    <>
-      {/* A QUARTA COPIA A MAO DO CONTROLE DE SEGMENTO, e a unica numa tela que
-          o CLIENTE ve. Diferia do `Segmentado` em coisas pequenas e visiveis:
-          sem `aria-pressed`, sem alvo de 44px no toque, sem transicao de cor, e
-          sem `whitespace-nowrap` — "Desenhar assinatura" quebrava em duas linhas
-          no celular e desalinhava as duas opcoes do trilho. */}
-      <Segmentado
-        rotulo="Como assinar"
-        valor={modoAssinatura}
-        aoTrocar={setModoAssinatura}
-        className="w-fit"
-        itens={[
-          { chave: "digitada", rotulo: "Digitar nome" },
-          { chave: "desenhada", rotulo: "Desenhar assinatura" },
-        ]}
-      />
-
-      {modoAssinatura === "digitada" ? (
-        // Label com `htmlFor` e input com o `id` correspondente, como o aceite.
-        <div>
-          <label htmlFor="assinar-nome-digitado" className="flex items-center gap-2 text-rotulo font-medium text-tinta-suave mb-1">
-            <FileSignature className="h-3.5 w-3.5 text-acento" />
-            Nome completo para a assinatura
-          </label>
-          <input id="assinar-nome-digitado"
-            value={nomeDigitado}
-            onChange={(e) => setNomeDigitado(e.target.value)}
-            placeholder="Seu nome completo"
-            className="foco w-full px-4 py-3 text-display border-b-2 border-fio-forte"
-            style={{ fontFamily: "cursive" }}
-          />
-        </div>
-      ) : (
-        <SignaturePad onChange={setAssinaturaDesenhada} />
-      )}
-
-      <label htmlFor="assinar-aceite" className="flex items-start gap-2 text-rotulo text-tinta-suave">
-        <input id="assinar-aceite" type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)} className="foco mt-0.5" />
-        <span>
-          Declaro que li e concordo com os termos {ehContrato ? "do contrato acima" : "das propostas Comercial e Técnica acima"}, e que esta
-          assinatura eletrônica tem validade jurídica nos termos do art. 10, §2º da Medida Provisória
-          nº 2.200-2/2001.
-        </span>
-      </label>
-
-      {erro && <p className="text-rotulo font-medium text-risco bg-risco-fraco rounded-lg px-3 py-2">{erro}</p>}
-
-      <button
-        onClick={handleAssinar}
-        disabled={!aceite || enviando}
-        className="foco w-full py-3 text-corpo font-semibold text-acento-tinta bg-acento-solido hover:bg-acento-solido-hover rounded-xl disabled:opacity-50 flex items-center justify-center gap-2"
-      >
-        {enviando && <Loader2 className="h-4 w-4 animate-spin" />}
-        Assinar documento
-      </button>
-    </>
-  );
-
+  const nomeDoDocumento = ehContrato ? `Contrato ${dados.proposta.numero}` : `Proposta ${dados.proposta.numero}`;
+  const pdfUrl = `/api/pdf-publico/${token}/comercial.pdf`;
+  const pendentes = signatarios.filter((s) => !s.assinou && !s.eu);
 
   return (
-    <div className="min-h-screen bg-recuo">
-      {/* Era `bg-superficie text-white`: no tema claro a superficie E branca,
-          entao "SOFTEUM · Assinatura Eletronica" ficava branco no branco —
-          invisivel na PRIMEIRA tela que o cliente ve para assinar. */}
-      <header className="bg-superficie border-b border-fio px-6 py-4 flex items-center gap-3">
-        <FileSignature className="h-5 w-5 text-acento" />
-        <div>
-          <p className="font-semibold text-corpo text-tinta">SOFTEUM · Assinatura Eletrônica</p>
-          <p className="text-rotulo text-tinta-fraca">
-            {ehContrato ? `Contrato ${dados.proposta.numero}` : `Proposta ${dados.proposta.numero} · v${dados.proposta.versao}`}
-          </p>
+    <div className="min-h-screen bg-[#eef1f5]">
+      {/* ---------- barra de ação (o "Começar / Próximo / Concluir" do DocuSign) */}
+      <header className="sticky top-0 z-30 bg-[#0f172a] text-white shadow-lg">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <p className="hidden text-rotulo text-white/60 sm:block">Softeum · Assinatura eletrônica · {nomeDoDocumento}</p>
+            <p className="text-rotulo font-semibold sm:truncate sm:text-corpo">
+              {concluido
+                ? "Você já assinou este documento."
+                : modoSimples
+                  ? "Revise o documento e assine abaixo."
+                  : faltam.length === 0
+                    ? "Tudo assinado. Clique em Concluir para registrar."
+                    : preenchidos.size === 0
+                      ? `Revise o documento e clique em "Assinar" ${meusCampos.length === 1 ? "no campo amarelo" : `nos ${meusCampos.length} campos amarelos`}.`
+                      : `Falta${faltam.length === 1 ? "" : "m"} ${faltam.length} de ${meusCampos.length} campos.`}
+            </p>
+          </div>
+          {!concluido && (
+            <div className="flex items-center gap-2">
+              {!modoSimples && faltam.length > 0 && (
+                <button
+                  type="button"
+                  onClick={irParaProximo}
+                  className="foco rounded-lg bg-[#facc15] px-3 py-2 text-rotulo font-bold sm:px-4 sm:text-corpo text-[#422006] hover:bg-[#fde047]"
+                >
+                  {preenchidos.size === 0 ? "Começar" : "Próximo campo"}
+                </button>
+              )}
+              {modoSimples && !assinatura && (
+                <button
+                  type="button"
+                  onClick={() => setAdotando({} as CampoAssinatura)}
+                  className="foco rounded-lg bg-[#facc15] px-3 py-2 text-rotulo font-bold sm:px-4 sm:text-corpo text-[#422006] hover:bg-[#fde047]"
+                >
+                  Assinar
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={!tudoPronto}
+                onClick={() => setFinalizando(true)}
+                className="foco rounded-lg bg-acento-solido px-3 py-2 text-rotulo font-bold sm:px-4 sm:text-corpo text-white hover:bg-acento-solido-hover disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Concluir
+              </button>
+            </div>
+          )}
         </div>
+        {!concluido && !modoSimples && meusCampos.length > 0 && (
+          <div className="h-1 bg-white/10">
+            <div
+              className="h-full bg-[#facc15] transition-[width] duration-300 ease-out"
+              style={{ width: `${(preenchidos.size / meusCampos.length) * 100}%` }}
+            />
+          </div>
+        )}
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 py-8 space-y-6">
-        {concluido ? (
-          <div className="bg-superficie rounded-2xl border border-ok/40 shadow-cartao p-10 text-center">
-            <CheckCircle2 className="h-14 w-14 text-ok mx-auto mb-4" />
-            <h1 className="text-titulo font-semibold text-tinta">Assinatura registrada com sucesso!</h1>
-            <p className="text-corpo text-tinta-suave mt-2">
-              Obrigado, {dados.signatario.nome}. A Softeum e o vendedor responsável foram notificados.
-            </p>
-            {docsAssinados ? (
-              <div className="mt-6 pt-6 border-t border-fio">
-                <p className="text-rotulo font-medium uppercase text-tinta-fraca mb-3">Baixe seus documentos assinados (com certificado de conclusão)</p>
-                <div className="flex items-center justify-center gap-3 flex-wrap">
-                  <a
-                    href={docsAssinados.comercial}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 text-corpo font-semibold text-acento-tinta bg-acento-solido hover:bg-acento-solido-hover rounded-xl"
-                  >
-                    <FileText className="h-4 w-4" /> {nomeDoDocumento}
-                  </a>
-                  {docsAssinados.tecnica && (
-                  <a
-                    href={docsAssinados.tecnica}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 text-corpo font-semibold text-tinta bg-superficie hover:bg-recuo rounded-xl border border-fio"
-                  >
-                    <FileText className="h-4 w-4" /> Proposta Técnica
-                  </a>
-                  )}
-                </div>
+      <div className="mx-auto grid max-w-6xl gap-5 px-4 py-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+        {/* ---------- o documento */}
+        <main className="min-w-0">
+          {concluido ? (
+            <Concluido
+              nome={dados.signatario.nome}
+              documento={nomeDoDocumento}
+              docs={docsAssinados}
+              pendentes={pendentes.map((p) => p.nome)}
+            />
+          ) : semVisualizador || meusCampos.length === 0 ? (
+            <div className="space-y-3">
+              <div className="overflow-hidden rounded-md bg-white shadow">
+                <iframe src={pdfUrl} className="h-[75vh] w-full" title={nomeDoDocumento} />
               </div>
-            ) : (
-              <p className="text-rotulo text-tinta-fraca mt-4">
-                Assim que todos os signatários concluírem, você receberá por e-mail os documentos assinados com o certificado de conclusão.
-              </p>
-            )}
-          </div>
-        ) : (
-          <>
-            <div className="bg-superficie rounded-2xl border border-fio shadow-cartao p-6">
-              <div className="flex items-center gap-2 mb-1">
-                <Building2 className="h-4 w-4 text-acento" />
-                <h1 className="font-semibold text-tinta">{dados.contato.empresa || dados.contato.nome}</h1>
-              </div>
-              {/* O CNPJ e o unico dado desta linha que o cliente confere
-                  digito a digito antes de assinar. Cru, ele saia como
-                  "12345678000199". */}
-              <p className="text-rotulo text-tinta-suave">
-                {dados.negocio.titulo} · CNPJ {formatarCnpj(dados.contato.cnpj)}
-                {!ehContrato && <> · Aviso prévio de {dados.proposta.aviso_previo_dias} dias</>}
-              </p>
-
-              <div className="mt-4">
-                <div className="flex items-center justify-between mb-2">
-                  <p className="text-rotulo font-medium uppercase text-acento">{nomeDoDocumento} — documento para assinatura</p>
-                  <a
-                    href={comercialUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center gap-1 text-rotulo font-medium text-acento hover:text-acento"
-                  >
-                    <FileText className="h-3 w-3" /> Abrir em nova aba
-                  </a>
-                </div>
-                {temCamposPosicionados ? (
-                  <PdfSignViewer
-                    pdfUrl={comercialUrl}
-                    documento="comercial"
-                    campos={campos}
-                    signatarioOrdem={signatarioOrdem}
-                    assinado={concluido}
-                    onCampoClick={() => setModalAssinatura(true)}
-                  />
-                ) : (
-                  <div className="rounded-xl overflow-hidden border border-fio">
-                    <iframe src={comercialUrl} className="w-full h-125" title={nomeDoDocumento} />
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-superficie rounded-2xl border border-fio shadow-cartao p-6 space-y-4">
-              <h2 className="font-semibold text-corpo text-tinta flex items-center gap-2">
-                <FileSignature className="h-4 w-4 text-acento" />
-                Assinar {ehContrato ? "o Contrato" : "a Proposta Comercial"} como {dados.signatario.nome}
-              </h2>
-              {painelAssinatura}
-            </div>
-
-            {!ehContrato && (
-            <div className="bg-superficie rounded-2xl border border-fio shadow-cartao overflow-hidden">
-              <button
-                onClick={() => setTecnicaAberta(!tecnicaAberta)}
-                className="foco w-full flex items-center justify-between px-6 py-4 text-left hover:bg-recuo transition-colors"
-              >
-                <div className="flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-tinta-fraca" />
-                  <p className="text-rotulo font-medium text-tinta-suave">Proposta Técnica (referência)</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <a
-                    href={tecnicaUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="flex items-center gap-1 text-rotulo font-medium text-acento hover:text-acento"
-                  >
-                    <FileText className="h-3 w-3" /> Abrir em nova aba
-                  </a>
-                  {tecnicaAberta ? <ChevronUp className="h-4 w-4 text-tinta-fraca" /> : <ChevronDown className="h-4 w-4 text-tinta-fraca" />}
-                </div>
-              </button>
-              {tecnicaAberta && (
-                <div className="px-6 pb-6">
-                  {temCamposPosicionados && campos.some((c) => c.documento === "tecnica") ? (
-                    <PdfSignViewer
-                      pdfUrl={tecnicaUrl}
-                      documento="tecnica"
-                      campos={campos}
-                      signatarioOrdem={signatarioOrdem}
-                      assinado={concluido}
-                      onCampoClick={() => setModalAssinatura(true)}
-                    />
-                  ) : (
-                    <div className="rounded-xl overflow-hidden border border-fio">
-                      <iframe src={tecnicaUrl} className="w-full h-125" title="Proposta Técnica" />
-                    </div>
-                  )}
-                </div>
+              {assinatura && (
+                <p className="rounded-lg bg-ok-fraco px-3 py-2 text-corpo text-ok">
+                  Assinatura adotada. Clique em <b>Concluir</b> no topo para registrar.
+                </p>
               )}
             </div>
-            )}
-          </>
-        )}
-      </main>
+          ) : (
+            <DocumentoComCampos
+              ref={documento}
+              pdfUrl={pdfUrl}
+              campos={dados.envelope.campos_assinatura || []}
+              minhaOrdem={minhaOrdem}
+              outros={signatarios.filter((s) => !s.eu)}
+              preenchidos={preenchidos}
+              assinatura={assinatura}
+              aoClicarCampo={clicarCampo}
+              aoFalhar={aoFalhar}
+            />
+          )}
+        </main>
 
-      {/* Era um modal escrito a mao: `bg-black/50` cru no lugar do veu, sem
-          Escape, sem foco preso e sem `aria-modal`. Quem assina aqui e o
-          CLIENTE, e essa e a tela em que ele decide — o `Modal` do sistema traz
-          as tres coisas de graca. */}
-      <Modal
-        aberto={modalAssinatura}
-        aoFechar={() => setModalAssinatura(false)}
-        titulo={`Assinar como ${dados.signatario.nome}`}
-      >
-        {painelAssinatura}
-      </Modal>
+        {/* ---------- quem assina e em que pé está */}
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+          <section className="rounded-xl border border-fio bg-superficie p-4 shadow-cartao">
+            <p className="text-rotulo font-semibold uppercase tracking-wide text-tinta-fraca">Documento</p>
+            <p className="mt-1 text-corpo font-semibold text-tinta">{dados.contato.empresa || dados.contato.nome}</p>
+            <p className="text-rotulo text-tinta-suave">
+              {nomeDoDocumento}
+              {dados.contato.cnpj ? ` · CNPJ ${formatarCnpj(dados.contato.cnpj)}` : ""}
+            </p>
+            <a
+              href={pdfUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="foco mt-2 inline-flex items-center gap-1 text-rotulo font-semibold text-acento hover:underline"
+            >
+              <FileText className="h-3.5 w-3.5" aria-hidden /> Abrir o PDF
+            </a>
+          </section>
+
+          <section className="rounded-xl border border-fio bg-superficie p-4 shadow-cartao">
+            <p className="mb-2 text-rotulo font-semibold uppercase tracking-wide text-tinta-fraca">Signatários</p>
+            <ol className="space-y-2.5">
+              {signatarios.map((s) => {
+                const assinado = s.assinou || (s.eu && concluido);
+                return (
+                  <li key={s.ordem} className="flex items-start gap-2.5">
+                    {assinado ? (
+                      <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-ok" aria-hidden />
+                    ) : s.eu ? (
+                      <PenLine className="mt-0.5 h-4.5 w-4.5 shrink-0 text-[#d97706]" aria-hidden />
+                    ) : (
+                      <Circle className="mt-0.5 h-4.5 w-4.5 shrink-0 text-tinta-fraca" aria-hidden />
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-corpo font-medium text-tinta">
+                        {s.nome}
+                        {s.eu && <span className="text-tinta-suave"> (você)</span>}
+                      </p>
+                      <p className={`text-rotulo ${assinado ? "text-ok" : s.eu ? "text-[#b45309]" : "text-tinta-suave"}`}>
+                        {PAPEL[s.papel] ?? "Signatário"} ·{" "}
+                        {assinado ? "Assinado" : s.eu ? "Sua vez de assinar" : "Aguardando"}
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+
+          <p className="flex items-start gap-2 px-1 text-rotulo text-tinta-fraca">
+            <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+            Assinatura eletrônica com registro de data, hora, IP e certificado de conclusão (MP 2.200-2/2001, art. 10, §2º).
+          </p>
+        </aside>
+      </div>
+
+      {adotando && (
+        <AdotarAssinatura
+          nomeInicial={dados.signatario.nome}
+          atual={assinatura}
+          aoFechar={() => setAdotando(null)}
+          aoAdotar={(a) => {
+            setAssinatura(a);
+            const campo = adotando;
+            setAdotando(null);
+            if (!campo?.id) return;
+            const novos = new Set(preenchidos).add(campo.id);
+            setPreenchidos(novos);
+            const proximo = meusCampos.find((c) => !novos.has(c.id));
+            if (proximo) setTimeout(() => documento.current?.irParaCampo(proximo.id), 250);
+          }}
+        />
+      )}
+
+      {finalizando && assinatura && (
+        <Finalizar
+          token={token}
+          ehContrato={ehContrato}
+          assinatura={assinatura}
+          aoFechar={() => setFinalizando(false)}
+          aoConcluir={(docs) => {
+            setFinalizando(false);
+            if (docs) setDocsAssinados(docs);
+            setConcluido(true);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** "Adotar assinatura", como no DocuSign: digitar (com prévia) ou desenhar. */
+function AdotarAssinatura({
+  nomeInicial,
+  atual,
+  aoFechar,
+  aoAdotar,
+}: {
+  nomeInicial: string;
+  atual: AssinaturaAdotada | null;
+  aoFechar: () => void;
+  aoAdotar: (a: AssinaturaAdotada) => void;
+}) {
+  const [modo, setModo] = useState<"digitada" | "desenhada">(atual?.tipo ?? "digitada");
+  const [nome, setNome] = useState(atual?.tipo === "digitada" ? atual.texto : nomeInicial);
+  const [desenho, setDesenho] = useState<string | null>(null);
+  const pronta = modo === "digitada" ? nome.trim().length >= 3 : !!desenho;
+
+  return (
+    <Modal
+      aberto
+      aoFechar={aoFechar}
+      titulo="Adotar sua assinatura"
+      rodape={
+        <>
+          <button type="button" onClick={aoFechar} className="foco rounded-xl px-4 py-2.5 text-rotulo font-semibold text-tinta-suave hover:bg-recuo">
+            Cancelar
+          </button>
+          <button
+            type="button"
+            disabled={!pronta}
+            onClick={() =>
+              aoAdotar(modo === "digitada" ? { tipo: "digitada", texto: nome.trim() } : { tipo: "desenhada", imagem: desenho! })
+            }
+            className="foco rounded-xl bg-acento-solido px-5 py-2.5 text-rotulo font-semibold text-white hover:bg-acento-solido-hover disabled:opacity-40"
+          >
+            Adotar e assinar
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <Segmentado
+          rotulo="Como assinar"
+          valor={modo}
+          aoTrocar={setModo}
+          className="w-fit"
+          itens={[
+            { chave: "digitada", rotulo: "Digitar" },
+            { chave: "desenhada", rotulo: "Desenhar" },
+          ]}
+        />
+        {modo === "digitada" ? (
+          <>
+            <div>
+              <label htmlFor="adotar-nome" className="mb-1 block text-rotulo font-medium text-tinta-suave">
+                Nome completo
+              </label>
+              <input
+                id="adotar-nome"
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+                className="foco w-full rounded-xl border border-fio bg-recuo px-3 py-2.5 text-corpo text-tinta"
+              />
+            </div>
+            <div className="rounded-xl border border-dashed border-fio-forte bg-white px-4 py-5">
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[#94a3b8]">Prévia</p>
+              <p
+                className="truncate border-b border-[#94a3b8] pb-1 text-[32px] text-[#1e1b4b]"
+                style={{ fontFamily: "'Brush Script MT', 'Segoe Script', cursive" }}
+              >
+                {nome.trim() || " "}
+              </p>
+            </div>
+          </>
+        ) : (
+          <SignaturePad onChange={setDesenho} />
+        )}
+        <p className="text-rotulo text-tinta-fraca">
+          Esta assinatura será aplicada em todos os campos marcados para você neste documento.
+        </p>
+      </div>
+    </Modal>
+  );
+}
+
+/** O último passo: aceite dos termos e registro. */
+function Finalizar({
+  token,
+  ehContrato,
+  assinatura,
+  aoFechar,
+  aoConcluir,
+}: {
+  token: string;
+  ehContrato: boolean;
+  assinatura: AssinaturaAdotada;
+  aoFechar: () => void;
+  aoConcluir: (docs: DocumentosAssinados | null) => void;
+}) {
+  const [aceite, setAceite] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  async function concluir() {
+    setEnviando(true);
+    setErro(null);
+    try {
+      const resp = await fetch(`/api/assinar/${token}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tipo: assinatura.tipo,
+          dados: assinatura.tipo === "digitada" ? assinatura.texto : assinatura.imagem,
+        }),
+      });
+      const corpo = await resp.json().catch(() => null);
+      if (!resp.ok) {
+        setErro(corpo?.error || "Não foi possível registrar a assinatura.");
+        setEnviando(false);
+        return;
+      }
+      aoConcluir(corpo?.documentos_assinados ?? null);
+    } catch {
+      setErro("Sem conexão. Verifique a internet e tente de novo.");
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Modal
+      aberto
+      aoFechar={aoFechar}
+      titulo="Concluir assinatura"
+      rodape={
+        <>
+          <button type="button" onClick={aoFechar} className="foco rounded-xl px-4 py-2.5 text-rotulo font-semibold text-tinta-suave hover:bg-recuo">
+            Voltar ao documento
+          </button>
+          <button
+            type="button"
+            disabled={!aceite || enviando}
+            onClick={() => void concluir()}
+            className="foco inline-flex items-center gap-2 rounded-xl bg-acento-solido px-5 py-2.5 text-rotulo font-semibold text-white hover:bg-acento-solido-hover disabled:opacity-40"
+          >
+            {enviando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
+            Concluir e assinar
+          </button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <label htmlFor="assinar-aceite" className="flex items-start gap-2.5 text-corpo text-tinta-suave">
+          <input id="assinar-aceite" type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)} className="foco mt-1" />
+          <span>
+            Li e concordo com os termos {ehContrato ? "do contrato" : "da proposta"} e reconheço esta assinatura eletrônica
+            como válida, nos termos do art. 10, §2º da MP nº 2.200-2/2001.
+          </span>
+        </label>
+        {erro && <p className="rounded-lg bg-risco-fraco px-3 py-2 text-rotulo font-medium text-risco">{erro}</p>}
+      </div>
+    </Modal>
+  );
+}
+
+function Concluido({
+  nome,
+  documento,
+  docs,
+  pendentes,
+}: {
+  nome: string;
+  documento: string;
+  docs: DocumentosAssinados | null;
+  pendentes: string[];
+}) {
+  return (
+    <div className="rounded-2xl border border-ok/40 bg-superficie p-10 text-center shadow-cartao">
+      <CheckCircle2 className="mx-auto mb-4 h-14 w-14 text-ok" />
+      <h1 className="text-titulo font-semibold text-tinta">Assinatura registrada</h1>
+      <p className="mt-2 text-corpo text-tinta-suave">Obrigado, {nome.split(" ")[0]}. Sua assinatura no {documento} foi registrada.</p>
+      {docs ? (
+        <div className="mt-6 border-t border-fio pt-6">
+          <p className="mb-3 text-rotulo font-semibold uppercase text-tinta-fraca">Assinado por todos</p>
+          <a
+            href={docs.comercial}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 rounded-xl bg-acento-solido px-5 py-2.5 text-corpo font-semibold text-white hover:bg-acento-solido-hover"
+          >
+            <FileText className="h-4 w-4" /> Baixar o documento assinado
+          </a>
+        </div>
+      ) : (
+        <p className="mx-auto mt-5 inline-flex items-center gap-2 rounded-full bg-alerta-fraco px-4 py-2 text-rotulo font-medium text-alerta">
+          <Clock className="h-4 w-4" aria-hidden />
+          {pendentes.length > 0
+            ? `Aguardando ${pendentes.join(", ")}. Você recebe o documento final por e-mail.`
+            : "Você recebe o documento final por e-mail assim que todos assinarem."}
+        </p>
+      )}
     </div>
   );
 }
