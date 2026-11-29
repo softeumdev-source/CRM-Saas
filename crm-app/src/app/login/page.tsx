@@ -4,7 +4,7 @@ import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { traduzirErroDeAcesso } from "@/lib/erros";
-import { Loader2, Lock, Mail, TrendingUp } from "lucide-react";
+import { Loader2, Lock, Mail } from "lucide-react";
 
 function LoginForm() {
   const router = useRouter();
@@ -49,24 +49,14 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-recuo px-4">
+    // A mesma moldura marinho do app: quem entra ja reconhece o CRM.
+    <div className="min-h-screen flex items-center justify-center bg-moldura px-4">
       <div className="w-full max-w-md">
         <div className="flex flex-col items-center mb-6">
-          <div className="h-12 w-12 rounded-xl bg-acento-solido p-0.5 flex items-center justify-center mb-3">
-            {/* 10px NAO e valor arbitrario solto: e o raio CONCENTRICO do
-                quadrado interno — 12px do `rounded-xl` de fora menos os 2px do
-                `p-0.5`. Usar `rounded-lg` (8px) aqui abriria uma meia-lua de
-                folga em cada canto. */}
-            <div className="h-full w-full bg-superficie rounded-[10px] flex items-center justify-center">
-              <TrendingUp className="h-6 w-6 text-acento" />
-            </div>
-          </div>
-          <h1 className="text-titulo font-semibold text-tinta tracking-tight">
-            CRM Softeum
-          </h1>
-          <p className="text-rotulo text-tinta-suave mt-1">
-            Gestão comercial &amp; funil de vendas
-          </p>
+          {/* eslint-disable-next-line @next/next/no-img-element -- SVG local de 48px */}
+          <img src="/logo.svg" alt="" className="h-12 w-12 mb-3" />
+          <h1 className="text-titulo font-semibold text-white tracking-tight">CRM Softeum</h1>
+          <p className="text-rotulo text-moldura-tinta mt-1">Gestão comercial &amp; funil de vendas</p>
         </div>
 
         <div className="surge bg-superficie rounded-2xl border border-fio shadow-cartao p-6">

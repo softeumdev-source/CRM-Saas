@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -8,13 +8,11 @@ import { useSincronizacao } from "@/lib/supabase/realtime";
 import type { Usuario, Notificacao } from "@/lib/types";
 import { iniciais, ROTULO_PAPEL } from "@/lib/types";
 import { formatarDataHora } from "@/lib/atividades";
-import { useRolou } from "@/lib/movimento";
 import {
   Kanban,
   ListFilter,
   ShieldCheck,
   FileSignature,
-  TrendingUp,
   Bell,
   LogOut,
   Loader2,
@@ -22,6 +20,8 @@ import {
   CalendarClock,
   Radar,
   Inbox,
+  Moon,
+  Sun,
 } from "lucide-react";
 
 type UsuarioComTenant = Usuario & { tenant: { nome: string; cor_primaria: string | null } | null };
@@ -29,9 +29,6 @@ type UsuarioComTenant = Usuario & { tenant: { nome: string; cor_primaria: string
 export function Navbar({ usuario }: { usuario: UsuarioComTenant }) {
   const pathname = usePathname();
   const router = useRouter();
-  // L2: parada no topo a barra e so um cabecalho; com conteudo passando por
-  // baixo, ela flutua. Sentinela de 1px, nao ouvinte de `scroll`.
-  const rolou = useRolou();
   const [loggingOut, setLoggingOut] = useState(false);
   const [notificacoes, setNotificacoes] = useState<Notificacao[]>([]);
   const [showNotifs, setShowNotifs] = useState(false);
@@ -142,82 +139,169 @@ export function Navbar({ usuario }: { usuario: UsuarioComTenant }) {
     links.push({ href: "/admin", label: "Painel Admin", icon: ShieldCheck });
   }
 
-  return (
-    <header
-      data-rolado={rolou ? "1" : "0"}
-      className="barra-rolada bg-superficie border-b border-fio sticky top-0 z-30"
+  const ativo = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+
+  // O painel de notificacoes e UM so, e abre de lugares diferentes: ao lado do
+  // menu no desktop, abaixo da faixa no celular. Por isso ele e um elemento,
+  // e nao dois blocos copiados que divergiriam no primeiro ajuste.
+  // `id` por lugar: os dois existem no DOM (um escondido por CSS) e id repetido
+  // quebraria o `aria-controls`.
+  const painel = (id: string) => showNotifs && (
+    <div
+      id={id}
+      role="dialog"
+      aria-label="Notificações"
+      className="absolute z-40 w-80 max-h-96 overflow-y-auto bg-superficie text-tinta border border-fio rounded-2xl shadow-flutuante right-0 top-full mt-2 lg:right-auto lg:left-full lg:top-0 lg:mt-0 lg:ml-3"
     >
-      <div className="max-w-pagina mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-acento-solido p-0.5 flex items-center justify-center">
-            {/* 10px NAO e valor arbitrario solto: e o raio CONCENTRICO do
-                quadrado interno — 12px do `rounded-xl` de fora menos os 2px do
-                `p-0.5`. Usar `rounded-lg` (8px) aqui abriria uma meia-lua de
-                folga em cada canto. */}
-            <div className="h-full w-full bg-superficie rounded-[10px] flex items-center justify-center">
-              <TrendingUp className="h-5 w-5 text-acento" />
+      <div className="p-3 border-b border-fio flex items-center justify-between gap-2">
+        <span className="text-rotulo font-medium text-tinta-suave">Notificações</span>
+        {notificacoes.length > 0 && (
+          <button
+            onClick={limparNotificacoes}
+            disabled={limpando}
+            className="foco flex items-center gap-1 text-rotulo font-medium text-tinta-fraca hover:text-risco disabled:opacity-50"
+          >
+            {limpando ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
+            Limpar
+          </button>
+        )}
+      </div>
+      {notificacoes.length === 0 ? (
+        <p className="p-4 text-rotulo text-tinta-fraca text-center">Nenhuma notificação ainda.</p>
+      ) : (
+        notificacoes.map((n) => (
+          <Link
+            key={n.id}
+            href={n.link || "#"}
+            onClick={() => setShowNotifs(false)}
+            className="block p-3 border-b border-fio hover:bg-recuo text-rotulo"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <p className={`font-semibold ${n.lida ? "text-tinta-suave" : "text-tinta"}`}>{n.titulo}</p>
+              {!n.lida && <span className="mt-1 h-1.5 w-1.5 rounded-full bg-acento shrink-0" />}
             </div>
-          </div>
-          <div>
-            <h1 className="text-corpo-lg font-semibold text-tinta tracking-tight leading-tight">
-              CRM {usuario.tenant?.nome ?? ""}
-            </h1>
-            <p className="text-rotulo text-tinta-suave">Funil comercial</p>
+            {n.corpo && <p className="text-tinta-suave mt-0.5">{n.corpo}</p>}
+            <p className="text-rotulo text-tinta-fraca mt-1">{formatarDataHora(n.criado_em)}</p>
+          </Link>
+        ))
+      )}
+    </div>
+  );
+
+  // O sino so tem icone no celular: sem `aria-label` o leitor de tela anuncia
+  // "botao" e o numero de nao lidas nao chega em audio.
+  const atributosDoSino = (id: string) => ({
+    onClick: marcarLidas,
+    "aria-label": naoLidas > 0 ? `Notificações, ${naoLidas} não lidas` : "Notificações",
+    "aria-haspopup": "dialog" as const,
+    "aria-expanded": showNotifs,
+    "aria-controls": id,
+  });
+  const fecharComEscape = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape" && showNotifs) setShowNotifs(false);
+  };
+
+  return (
+    <>
+      {/* ---------- DESKTOP: menu lateral na moldura marinho */}
+      <aside className="hidden lg:flex w-58 shrink-0 flex-col text-moldura-tinta">
+        <div className="flex items-center gap-3 px-5 pt-5 pb-6">
+          {/* eslint-disable-next-line @next/next/no-img-element -- SVG local de 32px; o otimizador de imagem nao tem o que fazer aqui */}
+          <img src="/logo.svg" alt="" className="h-8 w-8" />
+          <div className="min-w-0">
+            <p className="text-corpo-lg font-semibold text-white leading-tight truncate">
+              {usuario.tenant?.nome || "Softeum"}
+            </p>
+            <p className="text-rotulo text-moldura-fraca">CRM de vendas</p>
           </div>
         </div>
 
-        <nav className="hidden md:flex items-center bg-recuo p-1 rounded-xl gap-1">
+        <nav className="flex flex-col gap-0.5 px-3" aria-label="Principal">
           {links.map((l) => {
             const Icon = l.icon;
-            const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
+            const on = ativo(l.href);
             return (
               <Link
                 key={l.href}
                 href={l.href}
-                className={`flex items-center gap-2 px-3 py-1.5 text-rotulo font-medium rounded-lg transition-colors duration-150 ease-out ${
-                  active
-                    ? "bg-superficie text-acento shadow-cartao"
-                    : "text-tinta-suave hover:text-tinta"
+                aria-current={on ? "page" : undefined}
+                className={`foco flex items-center gap-3 rounded-lg px-3 py-2.5 text-corpo font-medium transition-[background-color,color] duration-150 ease-out ${
+                  on ? "bg-acento-solido text-white" : "text-moldura-tinta hover:bg-moldura-realce hover:text-white"
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{l.label}</span>
-                {/* Só aparece quando há o que decidir. Um "0" permanente vira
-                    ruído e a pessoa para de ver o número quando ele importa. */}
+                <Icon className="h-4.5 w-4.5 shrink-0" aria-hidden />
+                <span className="truncate">{l.label}</span>
                 {l.contador ? (
-                  <span className="h-5 min-w-5 px-1 rounded-full bg-acento-solido text-acento-tinta text-rotulo font-medium flex items-center justify-center tabular">
+                  <span
+                    className={`ml-auto h-5 min-w-5 px-1.5 rounded-full text-rotulo font-semibold flex items-center justify-center tabular ${
+                      on ? "bg-white/20 text-white" : "bg-risco-solido text-risco-tinta"
+                    }`}
+                  >
                     {l.contador}
                   </span>
                 ) : null}
               </Link>
             );
           })}
+
+          <div className="h-3" aria-hidden />
+
+          <div className="relative" onKeyDown={fecharComEscape}>
+            <button
+              {...atributosDoSino("notificacoes-lateral")}
+              className={`foco flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-corpo font-medium transition-[background-color,color] duration-150 ease-out ${
+                showNotifs ? "bg-moldura-realce text-white" : "text-moldura-tinta hover:bg-moldura-realce hover:text-white"
+              }`}
+            >
+              <Bell className="h-4.5 w-4.5 shrink-0" aria-hidden />
+              <span>Notificações</span>
+              {naoLidas > 0 && (
+                <span className="ml-auto h-5 min-w-5 px-1.5 rounded-full bg-risco-solido text-risco-tinta text-rotulo font-semibold flex items-center justify-center tabular">
+                  {naoLidas}
+                </span>
+              )}
+            </button>
+            {painel("notificacoes-lateral")}
+          </div>
         </nav>
 
-        <div className="flex items-center gap-3">
-          {/* Escape fecha o painel. O ouvinte fica no contentor, entao vale
-              com o foco no sino E com o foco dentro da lista (o "Limpar" e os
-              links), sem precisar de ouvinte global no documento nem de um
-              `useEffect` que teria de ser removido na desmontagem. */}
-          <div
-            className="relative"
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && showNotifs) setShowNotifs(false);
-            }}
-          >
-            {/* O sino so tem icone: sem `aria-label` o leitor de tela anuncia
-                "botao" e o numero de nao lidas nao chega em audio. O trio
-                `aria-haspopup`/`aria-expanded`/`aria-controls` diz que ele abre
-                um painel e se o painel esta aberto agora. `min-h-11`/`min-w-11`
-                sob `pointer-coarse`: 18px de icone + `p-2` davam 34px, e o alvo
-                de toque e 44px (DESIGN.md). */}
+        <div className="mt-auto px-3 pb-4 pt-4 space-y-3">
+          <BotaoDoTema />
+          <div className="flex items-center gap-2.5 rounded-lg px-2 py-2">
+            <div className="h-8 w-8 shrink-0 rounded-full bg-acento-solido text-white flex items-center justify-center text-rotulo font-semibold">
+              {iniciais(usuario.nome)}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-rotulo font-medium text-white leading-tight truncate">{usuario.nome}</p>
+              {/* ROTULO_PAPEL no lugar de `capitalize`: CSS nao sabe que "sdr" e sigla. */}
+              <p className="text-rotulo text-moldura-fraca truncate">{ROTULO_PAPEL[usuario.role] || usuario.role}</p>
+            </div>
             <button
-              onClick={marcarLidas}
-              aria-label={naoLidas > 0 ? `Notificações, ${naoLidas} não lidas` : "Notificações"}
-              aria-haspopup="dialog"
-              aria-expanded={showNotifs}
-              aria-controls="painel-notificacoes"
-              className="foco relative inline-flex items-center justify-center p-2 text-tinta-fraca hover:text-acento hover:bg-recuo rounded-xl transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              title="Sair"
+              aria-label="Sair"
+              className="foco inline-flex shrink-0 items-center justify-center rounded-lg p-2 text-moldura-fraca transition-[background-color,color] duration-150 ease-out hover:bg-moldura-realce hover:text-white"
+            >
+              {loggingOut ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* ---------- CELULAR / TABLET: faixa no topo, mesma moldura */}
+      <header className="lg:hidden shrink-0 text-moldura-tinta">
+        <div className="flex items-center gap-3 px-4 py-3">
+          {/* eslint-disable-next-line @next/next/no-img-element -- SVG local de 28px */}
+          <img src="/logo.svg" alt="" className="h-7 w-7" />
+          <p className="min-w-0 flex-1 truncate text-corpo font-semibold text-white">
+            {usuario.tenant?.nome || "Softeum"}
+          </p>
+          <BotaoDoTema compacto />
+          <div className="relative" onKeyDown={fecharComEscape}>
+            <button
+              {...atributosDoSino("notificacoes-topo")}
+              className="foco relative inline-flex items-center justify-center rounded-lg p-2 text-moldura-tinta hover:bg-moldura-realce hover:text-white pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             >
               <Bell className="h-4.5 w-4.5" />
               {naoLidas > 0 && (
@@ -226,117 +310,97 @@ export function Navbar({ usuario }: { usuario: UsuarioComTenant }) {
                 </span>
               )}
             </button>
-            {showNotifs && (
-              <div
-                id="painel-notificacoes"
-                role="dialog"
-                aria-label="Notificações"
-                className="absolute right-0 mt-2 w-80 max-h-96 overflow-y-auto bg-superficie border border-fio rounded-2xl shadow-flutuante z-40"
-              >
-                <div className="p-3 border-b border-fio flex items-center justify-between gap-2">
-                  <span className="text-rotulo font-medium text-tinta-suave">Notificações</span>
-                  {notificacoes.length > 0 && (
-                    <button
-                      onClick={limparNotificacoes}
-                      disabled={limpando}
-                      className="foco flex items-center gap-1 text-rotulo font-medium text-tinta-fraca hover:text-risco disabled:opacity-50"
-                    >
-                      {limpando ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
-                      Limpar
-                    </button>
-                  )}
-                </div>
-                {notificacoes.length === 0 ? (
-                  <p className="p-4 text-rotulo text-tinta-fraca text-center">Nenhuma notificação ainda.</p>
-                ) : (
-                  notificacoes.map((n) => (
-                    <Link
-                      key={n.id}
-                      href={n.link || "#"}
-                      onClick={() => setShowNotifs(false)}
-                      className="block p-3 border-b border-fio hover:bg-recuo text-rotulo"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className={`font-semibold ${n.lida ? "text-tinta-suave" : "text-tinta"}`}>
-                          {n.titulo}
-                        </p>
-                        {!n.lida && <span className="mt-1 h-1.5 w-1.5 rounded-full bg-acento shrink-0" />}
-                      </div>
-                      {n.corpo && <p className="text-tinta-suave mt-0.5">{n.corpo}</p>}
-                      <p className="text-rotulo text-tinta-fraca mt-1">{formatarDataHora(n.criado_em)}</p>
-                    </Link>
-                  ))
-                )}
-              </div>
-            )}
+            {painel("notificacoes-topo")}
           </div>
-
-          <div className="flex items-center gap-2 pl-3 border-l border-fio">
-            <div className="h-8 w-8 rounded-full bg-acento-fraco text-acento flex items-center justify-center text-rotulo font-semibold">
-              {iniciais(usuario.nome)}
-            </div>
-            <div className="hidden sm:block">
-              <p className="text-rotulo font-medium text-tinta leading-tight">{usuario.nome}</p>
-              {/* ROTULO_PAPEL no lugar de `capitalize`: CSS nao sabe que "sdr"
-                  e sigla e escreve "Sdr". O mapa e o mesmo que a aba Vendedores
-                  usa (VendedoresTab.tsx:201), entao o cargo se chama igual nos
-                  dois lugares. O `||` cobre um papel novo no banco antes de o
-                  mapa saber dele. */}
-              <p className="text-rotulo text-tinta-fraca">{ROTULO_PAPEL[usuario.role] || usuario.role}</p>
-            </div>
-            {/* Alvo de toque: icone de 16px + `p-2` da 32x32px, e no celular
-                este botao fica colado no avatar. `min-h-11`/`min-w-11` sob
-                `pointer-coarse` leva o alvo a 44px sem mudar o desenho no
-                mouse; `inline-flex` mantem o icone centrado na caixa maior. */}
-            <button
-              onClick={handleLogout}
-              disabled={loggingOut}
-              title="Sair"
-              className="foco inline-flex items-center justify-center p-2 text-tinta-fraca hover:text-risco hover:bg-recuo rounded-xl transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-            >
-              {loggingOut ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
-            </button>
-          </div>
+          <button
+            onClick={handleLogout}
+            disabled={loggingOut}
+            title="Sair"
+            aria-label="Sair"
+            className="foco inline-flex items-center justify-center rounded-lg p-2 text-moldura-tinta hover:bg-moldura-realce hover:text-white pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+          >
+            {loggingOut ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
+          </button>
         </div>
-      </div>
+        <nav className="flex items-center gap-1 px-4 pb-3 overflow-x-auto" aria-label="Principal">
+          {links.map((l) => {
+            const Icon = l.icon;
+            const on = ativo(l.href);
+            return (
+              <Link
+                key={l.href}
+                href={l.href}
+                aria-current={on ? "page" : undefined}
+                className={`foco flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-rotulo font-medium pointer-coarse:min-h-11 ${
+                  on ? "bg-acento-solido text-white" : "bg-moldura-realce text-moldura-tinta"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{l.label}</span>
+                {l.contador ? (
+                  <span className="h-5 min-w-5 px-1 rounded-full bg-risco-solido text-risco-tinta text-rotulo font-medium flex items-center justify-center tabular">
+                    {l.contador}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+        </nav>
+      </header>
+    </>
+  );
+}
 
-      <nav className="md:hidden flex items-center gap-1 px-4 pb-2 overflow-x-auto">
-        {links.map((l) => {
-          const Icon = l.icon;
-          const active = l.href === "/" ? pathname === "/" : pathname.startsWith(l.href);
-          return (
-            // Alvo de toque. Este menu SO existe no celular (`md:hidden`), e
-            // `py-1.5` sobre um texto de 12px/1.4 da 28,8px de altura. O dedo
-            // precisa de 44px (DESIGN.md, "Alvos de toque"). `min-h-11` sob
-            // `pointer-coarse` levanta a altura no toque sem tirar nada da
-            // tela e sem engordar a fileira em quem tem mouse.
-            <Link
-              key={l.href}
-              href={l.href}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-rotulo font-medium rounded-lg whitespace-nowrap pointer-coarse:min-h-11 ${
-                // Acento solido e ACAO. "Onde estou" e ESTADO, entao o ativo
-                // se marca com o par tingido `bg-acento-fraco text-acento` — o
-                // mesmo do Selo de acento e do avatar — e nao com preenchimento
-                // cheio. Mesma logica do desktop (linha 179), que ja destaca o
-                // ativo pela cor do texto, e nao por bloco solido.
-                active ? "bg-acento-fraco text-acento" : "bg-recuo text-tinta-suave"
-              }`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              <span>{l.label}</span>
-              {l.contador ? (
-                <span
-                  className={`h-5 min-w-5 px-1 rounded-full text-rotulo font-medium flex items-center justify-center tabular ${
-                    active ? "bg-superficie text-acento" : "bg-acento-solido text-acento-tinta"
-                  }`}
-                >
-                  {l.contador}
-                </span>
-              ) : null}
-            </Link>
-          );
-        })}
-      </nav>
-    </header>
+/**
+ * Claro / escuro, como no Softeum CRM. A escolha fica em `localStorage` e vira
+ * `data-theme` no <html> (o script do layout raiz aplica antes da pintura).
+ * Sem escolha gravada, vale o tema do sistema.
+ */
+function BotaoDoTema({ compacto = false }: { compacto?: boolean }) {
+  const [escuro, setEscuro] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const t = document.documentElement.dataset.theme;
+    // Lido do DOM so depois de montar: no servidor nao existe tema, e ler antes
+    // faria o primeiro render do cliente divergir do HTML.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setEscuro(t ? t === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches);
+  }, []);
+
+  const alternar = () => {
+    const proximo = !escuro;
+    setEscuro(proximo);
+    const valor = proximo ? "dark" : "light";
+    document.documentElement.dataset.theme = valor;
+    try {
+      localStorage.setItem("tema", valor);
+    } catch {
+      // Navegacao privada sem storage: o tema vale so ate recarregar.
+    }
+  };
+
+  const Icone = escuro ? Sun : Moon;
+  const rotulo = escuro ? "Modo claro" : "Modo escuro";
+
+  if (compacto) {
+    return (
+      <button
+        onClick={alternar}
+        title={rotulo}
+        aria-label={rotulo}
+        className="foco inline-flex items-center justify-center rounded-lg p-2 text-moldura-tinta hover:bg-moldura-realce hover:text-white pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+      >
+        <Icone className="h-4.5 w-4.5" />
+      </button>
+    );
+  }
+  return (
+    <button
+      onClick={alternar}
+      className="foco flex w-full items-center gap-2.5 rounded-lg bg-moldura-realce px-3 py-2.5 text-rotulo font-medium text-moldura-tinta transition-colors duration-150 ease-out hover:text-white"
+    >
+      <Icone className="h-4 w-4" aria-hidden />
+      {rotulo}
+    </button>
   );
 }

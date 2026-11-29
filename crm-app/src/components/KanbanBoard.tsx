@@ -130,7 +130,7 @@ export function KanbanBoard({
           const emCadencia = cards.filter((n) => cadencias?.[n.id]).length;
           const trabalhadosHoje = cards.filter((n) => temAtividadeHoje(n)).length;
           const atrasados = cards.filter((n) => estaAtrasada(proximaAtividade(n.atividades_pendentes)?.data_agendada)).length;
-          const cor = coluna.cor || "#6366f1";
+          const cor = coluna.cor || "#2563eb";
           // Só acende como alvo o que de fato aceita o card. Uma coluna de
           // cadência piscando "solte aqui" para depois ignorar o solto seria a
           // mesma mentira que o alvo que não recusa.
@@ -269,6 +269,7 @@ export function KanbanBoard({
                         variante={variante}
                         cadencia={cadencias?.[negocio.id]}
                         aprovacao={aprovacoes?.[negocio.id]}
+                        corDaEtapa={cor}
                         acoes={
                           etapasDoMenu.length > 0 && onFecharNegocio ? (
                             <MenuDoCard

@@ -53,8 +53,15 @@ export function LeadCard({
   cadencia,
   aprovacao,
   acoes,
+  corDaEtapa,
 }: {
   negocio: NegocioComRelacoes;
+  /**
+   * A cor da coluna, que vira a faixa de 4px na esquerda do card (estilo
+   * Softeum CRM). E a coluna que manda, e nao `negocio.etapa.cor`: no board do
+   * SDR as colunas de cadencia nao sao etapas e tem cor propria.
+   */
+  corDaEtapa?: string;
   variante?: VarianteDoCard;
   /**
    * O menu de acoes do card, quando quem desenha o board tem para onde mover.
@@ -164,10 +171,13 @@ export function LeadCard({
       // de que a pessoa vai abrir justamente aquele card.
       prefetch={false}
       className={[
-        "foco group block rounded-2xl border p-3.5 shadow-cartao",
-        "transition-[border-color] duration-150 ease-out",
+        "foco group block rounded-xl border border-l-4 p-3.5 shadow-cartao",
+        "transition-[border-color,transform] duration-150 ease-out hover:-translate-y-px",
         borda,
       ].join(" ")}
+      // So a esquerda: as outras tres bordas continuam dizendo o ESTADO
+      // (respondeu, pendente, atrasado); a faixa diz ONDE o card esta.
+      style={corDaEtapa ? { borderLeftColor: corDaEtapa } : undefined}
     >
       <div className="mb-2 flex items-start justify-between gap-2">
         <div className="min-w-0">

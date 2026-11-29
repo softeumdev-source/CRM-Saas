@@ -1,10 +1,22 @@
 # Sistema de design — CRM Softeum
 
-Direção: **Linear / Vercel — mínimo e preciso**, em tema claro.
+Direção: **estilo Softeum CRM** — moldura marinho, azul profissional + verde de
+negócio, Plus Jakarta Sans, flat. Tema claro e escuro (botão no menu).
 Densidade: **a de hoje** (nada sai do card, nada encolhe).
 Movimento: **L2 — fluido**.
 
 Os valores vivem em `src/app/globals.css`. Este arquivo diz **por que** e **como usar**.
+
+> **Revisão Softeum (nov/2026).** O visual saiu do Linear/indigo/Inter e passou
+> a seguir o Softeum CRM local: menu lateral na moldura `#0f1d3a`, área de
+> trabalho num painel arredondado com 8px de moldura, acento azul `#2563eb`,
+> neutros slate, card do board com faixa de 4px na cor da etapa, e alternância
+> claro/escuro gravada em `localStorage` (`data-theme` no `<html>`). Os NOMES dos
+> tokens não mudaram — só os valores —, então as regras abaixo continuam
+> valendo. Onde a tabela antiga citava hex do indigo/zinc, vale o que está em
+> `globals.css`. Contraste remedido nos oito fundos e nos dois temas: pior par
+> claro 4,53:1, pior escuro 5,38:1. Tokens novos: `moldura`, `moldura-tinta`,
+> `moldura-fraca`, `moldura-realce` — só para o que vive sobre o marinho.
 
 ---
 

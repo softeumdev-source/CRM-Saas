@@ -422,7 +422,7 @@ export const COLUNAS_DE_CADENCIA: {
   {
     chave: "aguardando_data",
     nome: "Em cadência — aguardando data",
-    cor: "#6366f1",
+    cor: "#2563eb",
     vazio: "Nenhum lead com toque agendado",
   },
 ];

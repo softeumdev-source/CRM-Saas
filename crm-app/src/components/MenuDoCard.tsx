@@ -133,7 +133,7 @@ export function MenuDoCard({
                 >
                   <span
                     className="h-2 w-2 shrink-0 rounded-full"
-                    style={{ background: etapa.cor || "#6366f1" }}
+                    style={{ background: etapa.cor || "#2563eb" }}
                     aria-hidden
                   />
                   <span className="truncate">{etapa.nome}</span>

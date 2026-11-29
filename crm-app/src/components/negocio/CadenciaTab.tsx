@@ -537,7 +537,7 @@ export function CadenciaTab({
                 type="checkbox"
                 checked={agendarProximo}
                 onChange={(e) => setAgendarProximo(e.target.checked)}
-                className="foco mt-0.5 h-4 w-4 accent-indigo-600"
+                className="foco mt-0.5 h-4 w-4 accent-acento"
               />
               <span>
                 <span className="text-rotulo font-medium text-tinta flex items-center gap-1.5">

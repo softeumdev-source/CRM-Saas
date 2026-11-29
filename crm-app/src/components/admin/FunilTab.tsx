@@ -84,7 +84,7 @@ export function FunilTab({
                   <span className="font-medium text-rotulo text-tinta">{etapa.nome}</span>
                   <span
                     className="text-rotulo font-medium px-2 py-0.5 rounded-full"
-                    style={{ background: (etapa.cor || "#6366f1") + "22", color: etapa.cor || "#6366f1" }}
+                    style={{ background: (etapa.cor || "#2563eb") + "22", color: etapa.cor || "#2563eb" }}
                   >
                     {doEtapa.length}
                   </span>

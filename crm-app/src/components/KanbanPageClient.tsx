@@ -690,7 +690,7 @@ export function KanbanPageClient({
         lista.push({
           id: etapa.id,
           nome: etapa.nome,
-          cor: etapa.cor || "#6366f1",
+          cor: etapa.cor || "#2563eb",
           cards,
           total: buscandoNoBanco ? cards.length : (totais[etapa.id] ?? cards.length),
           carregados: buscandoNoBanco

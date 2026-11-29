@@ -47,9 +47,15 @@ export default async function DashboardLayout({
   }
 
   return (
-    <div className="h-screen overflow-hidden bg-fundo text-tinta flex flex-col font-sans">
+    // A MOLDURA do Softeum CRM: o menu vive no marinho e a area de trabalho e
+    // um painel arredondado por cima dele, com 8px de moldura em volta. No
+    // celular (abaixo de `lg`) o menu vira uma faixa no topo e o painel ocupa
+    // a tela inteira — 232px de menu num telefone nao deixariam board nenhum.
+    <div className="h-screen overflow-hidden bg-moldura text-tinta flex flex-col lg:flex-row font-sans">
       <Navbar usuario={usuario} />
-      <main className="flex-1 min-h-0 flex flex-col overflow-y-auto">{children}</main>
+      <main className="flex-1 min-h-0 min-w-0 flex flex-col overflow-y-auto bg-fundo lg:my-2 lg:mr-2 lg:rounded-2xl">
+        {children}
+      </main>
     </div>
   );
 }
