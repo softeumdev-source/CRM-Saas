@@ -436,12 +436,35 @@ export function localDoContato(
  * Slug desconhecido volta como veio, de proposito: melhor a pessoa ler um slug
  * do que a linha sumir ou mentir.
  */
+/** De onde veio o negócio, como no Softeum CRM. Vai em `contatos.origem`. */
+export const ORIGENS_DO_NEGOCIO = [
+  { chave: "indicacao", rotulo: "Indicação" },
+  { chave: "prospeccao", rotulo: "Prospecção ativa" },
+  { chave: "site", rotulo: "Site / Inbound" },
+  { chave: "linkedin", rotulo: "LinkedIn" },
+  { chave: "evento", rotulo: "Evento" },
+  { chave: "parceiro", rotulo: "Parceiro" },
+  { chave: "manual", rotulo: "Outro" },
+] as const;
+
+/** Motivos de perda fixos (o relatório de perdas agrupa por eles). */
+export const MOTIVOS_DE_PERDA = [
+  "Preço",
+  "Concorrente",
+  "Sem orçamento",
+  "Sem prioridade no momento",
+  "Não respondeu",
+  "ERP sem integração",
+  "Outro",
+] as const;
+
 export function rotuloDaOrigem(origem: string | null | undefined): string {
   const mapa: Record<string, string> = {
     manual: "Cadastro manual",
     importacao: "Importação de leads",
     gmail: "E-mail recebido",
     whatsapp: "WhatsApp recebido",
+    ...Object.fromEntries(ORIGENS_DO_NEGOCIO.map((o) => [o.chave, o.rotulo])),
   };
   const chave = origem || "manual";
   return mapa[chave] ?? chave;

@@ -8,6 +8,7 @@ import { descartarAnexo, subirAnexo, tamanhoLegivel, type Anexo } from "@/lib/an
 import type { NegocioComRelacoes } from "@/lib/types";
 import { Alerta, AreaTexto, Botao, Selo } from "@/components/ui";
 import { BotaoSugerirHorarios } from "@/components/agenda/BotaoSugerirHorarios";
+import { MODELOS_DE_EMAIL, preencherModelo } from "@/lib/email/modelos";
 
 /**
  * Responder o cliente sem sair do card.
@@ -62,6 +63,19 @@ export function CompositorDeEmail({
 }) {
   const [rascunho, setRascunho] = useState("");
   const [assunto, setAssunto] = useState("");
+  const [comCopia, setComCopia] = useState(false);
+  const [copia, setCopia] = useState("");
+  // O nome de quem escreve, para o {{vendedor}} dos modelos.
+  const [vendedor, setVendedor] = useState("");
+  useEffect(() => {
+    const supabase = createClient();
+    void supabase.auth.getSession().then(async ({ data }) => {
+      const id = data.session?.user.id;
+      if (!id) return;
+      const { data: u } = await supabase.from("usuarios").select("nome").eq("id", id).maybeSingle();
+      if (u?.nome) setVendedor(u.nome);
+    });
+  }, []);
   const [anexos, setAnexos] = useState<Anexo[]>([]);
   const [subindo, setSubindo] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -99,6 +113,15 @@ export function CompositorDeEmail({
    * então acrescentasse os horários, mandaria o texto NOVO com a chave do
    * texto VELHO — e a rota responderia "já enviada" sem enviar nada.
    */
+  const aplicarModelo = (chaveModelo: string) => {
+    const m = MODELOS_DE_EMAIL.find((x) => x.chave === chaveModelo);
+    if (!m) return;
+    const vars = { nome: negocio.contato?.nome, empresa: negocio.contato?.empresa || negocio.titulo, vendedor };
+    if (!assuntoDaConversa || novaConversa) setAssunto(preencherModelo(m.assunto, vars));
+    setRascunho(preencherModelo(m.corpo, vars));
+    setErro(null);
+    chave.current = null;
+  };
   const acrescentarAoRascunho = (texto: string) => {
     setRascunho((atual) => (atual.trim() ? `${atual.trimEnd()}\n\n${texto}` : texto));
     setErro(null);
@@ -173,6 +196,9 @@ export function CompositorDeEmail({
           chave: chave.current,
           anexoIds: anexos.map((a) => a.id),
           ...(assunto.trim() ? { assunto: assunto.trim() } : {}),
+          ...(comCopia && copia.trim()
+            ? { copia: copia.split(/[,;\s]+/).map((e) => e.trim()).filter(Boolean) }
+            : {}),
           ...(threadExterno ? { threadExterno } : {}),
           ...(novaConversa ? { novaConversa: true } : {}),
           ...(proposta && partes.length > 0
@@ -190,6 +216,8 @@ export function CompositorDeEmail({
       }
       setRascunho("");
       setAssunto("");
+      setCopia("");
+      setComCopia(false);
       setAnexos([]);
       setProposta(null);
       setPartes([]);
@@ -200,7 +228,7 @@ export function CompositorDeEmail({
     } finally {
       setEnviando(false);
     }
-  }, [negocio.id, rascunho, assunto, threadExterno, novaConversa, anexos, proposta, partes, aoEnviado]);
+  }, [negocio.id, rascunho, assunto, threadExterno, novaConversa, anexos, proposta, partes, aoEnviado, comCopia, copia]);
 
   if (!destino) {
     return (
@@ -220,11 +248,33 @@ export function CompositorDeEmail({
       <div className="overflow-hidden rounded-2xl border border-fio bg-superficie shadow-cartao">
         <div className={linha}>
           <span className="w-16 shrink-0 text-rotulo text-tinta-suave">Para</span>
-          <span className="truncate py-3 text-corpo text-tinta">
+          <span className="min-w-0 flex-1 truncate py-3 text-corpo text-tinta">
             {destino}
             {negocio.contato?.nome ? <span className="text-tinta-fraca"> · {negocio.contato.nome}</span> : null}
           </span>
+          {!comCopia && (
+            <button
+              type="button"
+              onClick={() => setComCopia(true)}
+              className="foco shrink-0 rounded px-1.5 py-0.5 text-rotulo font-semibold text-tinta-suave hover:text-acento"
+            >
+              Cc
+            </button>
+          )}
         </div>
+        {comCopia && (
+          <label className={linha}>
+            <span className="w-16 shrink-0 text-rotulo text-tinta-suave">Cc</span>
+            <input
+              value={copia}
+              onChange={(e) => setCopia(e.target.value)}
+              placeholder="email@empresa.com, outro@empresa.com"
+              disabled={enviando}
+              autoFocus
+              className="min-w-0 flex-1 bg-transparent py-3 text-corpo text-tinta outline-none placeholder:text-tinta-fraca"
+            />
+          </label>
+        )}
         <label className={linha}>
           <span className="w-16 shrink-0 text-rotulo text-tinta-suave">Assunto</span>
           {assuntoDaConversa && !novaConversa ? (
@@ -244,6 +294,23 @@ export function CompositorDeEmail({
             />
           )}
         </label>
+        <div className={`${linha} py-2`}>
+          <span className="w-16 shrink-0 text-rotulo text-tinta-suave">Modelo</span>
+          <select
+            value=""
+            onChange={(e) => aplicarModelo(e.target.value)}
+            aria-label="Modelos de e-mail"
+            disabled={enviando}
+            className="foco min-w-0 flex-1 rounded-lg bg-transparent py-1 text-corpo text-tinta-suave outline-none"
+          >
+            <option value="">Modelos de e-mail…</option>
+            {MODELOS_DE_EMAIL.map((m) => (
+              <option key={m.chave} value={m.chave}>
+                {m.rotulo}
+              </option>
+            ))}
+          </select>
+        </div>
         <textarea
           value={rascunho}
           onChange={(e) => {

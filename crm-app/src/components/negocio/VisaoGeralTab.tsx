@@ -4,9 +4,9 @@ import { useState } from "react";
 import { Check, Loader2, Save } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { NegocioComRelacoes } from "@/lib/types";
-import { rotuloDaOrigem } from "@/lib/types";
+import { ORIGENS_DO_NEGOCIO, rotuloDaOrigem } from "@/lib/types";
 import { formatarDataHora, type AtividadeComUsuario } from "@/lib/atividades";
-import { Alerta, Apoio, Botao, Campo, Cartao, Entrada, Rotulo, Selecao, Selo, Vazio } from "@/components/ui";
+import { Alerta, AreaTexto, Apoio, Botao, Campo, Cartao, Entrada, Rotulo, Selecao, Selo, Vazio } from "@/components/ui";
 
 /** O tipo cru vira uma palavra legivel quando a atividade nao tem titulo. */
 function rotuloDoTipo(tipo: string | null): string {
@@ -55,6 +55,15 @@ type CamposDoContato = {
   cargo: string | null;
   cidade: string | null;
   estado: string | null;
+  razao_social: string | null;
+  endereco: string | null;
+  cep: string | null;
+  representante_cpf: string | null;
+  segmento: string | null;
+  erp: string | null;
+  pedidos_mes: number | null;
+  observacoes: string | null;
+  origem: string | null;
 };
 
 export function VisaoGeralTab({
@@ -90,6 +99,19 @@ export function VisaoGeralTab({
   // nao controlado que gravava sozinho no change, sem tratar erro — dois
   // modelos de salvamento na mesma tela, e um deles invisivel.
   const [prioridade, setPrioridade] = useState(negocio.prioridade || "media");
+  // Dados cadastrais (como no Softeum CRM): preenchem a proposta e o contrato.
+  const c0 = negocio.contato;
+  const [razao, setRazao] = useState(c0?.razao_social || "");
+  const [endereco, setEndereco] = useState(c0?.endereco || "");
+  const [cep, setCep] = useState(c0?.cep || "");
+  const [cpfRep, setCpfRep] = useState(c0?.representante_cpf || "");
+  const [segmento, setSegmento] = useState(c0?.segmento || "");
+  const [erp, setErp] = useState(c0?.erp || "");
+  const [pedidosMes, setPedidosMes] = useState(c0?.pedidos_mes != null ? String(c0.pedidos_mes) : "");
+  const [observacoes, setObservacoes] = useState(c0?.observacoes || "");
+  const [origem, setOrigem] = useState(c0?.origem || "manual");
+  const valorInicial = negocio.valor != null ? String(negocio.valor).replace(".", ",") : "";
+  const [valor, setValor] = useState(valorInicial);
 
   const [salvando, setSalvando] = useState(false);
   const [salvo, setSalvo] = useState(false);
@@ -114,15 +136,26 @@ export function VisaoGeralTab({
       cargo: cargo.trim() || null,
       cidade: cidade.trim() || null,
       estado: uf.trim() || null,
+      razao_social: razao.trim() || null,
+      endereco: endereco.trim() || null,
+      cep: cep.trim() || null,
+      representante_cpf: cpfRep.trim() || null,
+      segmento: segmento.trim() || null,
+      erp: erp.trim() || null,
+      pedidos_mes: pedidosMes.trim() ? Number(pedidosMes) || null : null,
+      observacoes: observacoes.trim() || null,
+      origem: origem || null,
     };
+    const valorNumero = Number(valor.replace(/\./g, "").replace(",", ".").replace(/[^\d.]/g, "")) || 0;
+    const mudouNegocio = prioridade !== (negocio.prioridade || "media") || valor !== valorInicial;
 
     const [contatoR, negocioR] = await Promise.all([
       supabase.from("contatos").update({ ...campos, atualizado_em: agora }).eq("id", negocio.contato.id),
       // Prioridade vive em `negocios`, nao em `contatos` — sao duas tabelas,
       // mas um botao so, porque para quem usa e um formulario so.
-      prioridade === (negocio.prioridade || "media")
+      !mudouNegocio
         ? Promise.resolve({ error: null })
-        : supabase.from("negocios").update({ prioridade, atualizado_em: agora }).eq("id", negocio.id),
+        : supabase.from("negocios").update({ prioridade, valor: valorNumero, atualizado_em: agora }).eq("id", negocio.id),
     ]);
 
     setSalvando(false);
@@ -151,8 +184,8 @@ export function VisaoGeralTab({
       <Cartao className="flex flex-col gap-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <Rotulo>Dados do contato</Rotulo>
-            <Apoio>Vale para todos os negócios deste contato.</Apoio>
+            <Rotulo>Dados do cliente</Rotulo>
+            <Apoio>Vale para todos os negócios deste cliente e preenche a proposta e o contrato.</Apoio>
           </div>
           <div aria-live="polite" className="flex h-5 items-center gap-1">
             {salvando ? (
@@ -216,6 +249,53 @@ export function VisaoGeralTab({
             {(p) => <Entrada {...p} value={uf} onChange={(e) => setUf(e.target.value)} maxLength={2} />}
           </Campo>
         </div>
+
+        <div className="mt-1 border-t border-fio pt-4">
+          <Rotulo>Dados para proposta e contrato</Rotulo>
+        </div>
+        <Campo rotulo="Razão social">
+          {(p) => <Entrada {...p} value={razao} onChange={(e) => setRazao(e.target.value)} />}
+        </Campo>
+        <div className="grid grid-cols-[1fr_9rem] gap-3">
+          <Campo rotulo="Endereço">
+            {(p) => <Entrada {...p} value={endereco} onChange={(e) => setEndereco(e.target.value)} placeholder="Rua, número, bairro" />}
+          </Campo>
+          <Campo rotulo="CEP">
+            {(p) => <Entrada {...p} value={cep} onChange={(e) => setCep(e.target.value)} placeholder="00000-000" />}
+          </Campo>
+        </div>
+        <Campo rotulo="CPF do representante legal" dica="Quem assina pelo cliente (o nome e o cargo são os do contato).">
+          {(p) => <Entrada {...p} value={cpfRep} onChange={(e) => setCpfRep(e.target.value)} placeholder="000.000.000-00" />}
+        </Campo>
+        <div className="grid grid-cols-2 gap-3">
+          <Campo rotulo="Segmento">
+            {(p) => <Entrada {...p} value={segmento} onChange={(e) => setSegmento(e.target.value)} placeholder="Ex.: Distribuidora" />}
+          </Campo>
+          <Campo rotulo="ERP">
+            {(p) => <Entrada {...p} value={erp} onChange={(e) => setErp(e.target.value)} placeholder="Ex.: Bling, Omie, TOTVS" />}
+          </Campo>
+          <Campo rotulo="Pedidos por mês">
+            {(p) => <Entrada {...p} inputMode="numeric" value={pedidosMes} onChange={(e) => setPedidosMes(e.target.value.replace(/\D/g, ""))} />}
+          </Campo>
+          <Campo rotulo="Valor mensal (R$)">
+            {(p) => <Entrada {...p} inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0,00" />}
+          </Campo>
+        </div>
+        <Campo rotulo="Origem">
+          {(p) => (
+            <Selecao {...p} value={origem} onChange={(e) => setOrigem(e.target.value)}>
+              {!ORIGENS_DO_NEGOCIO.some((o) => o.chave === origem) && <option value={origem}>{rotuloDaOrigem(origem)}</option>}
+              {ORIGENS_DO_NEGOCIO.map((o) => (
+                <option key={o.chave} value={o.chave}>
+                  {o.rotulo}
+                </option>
+              ))}
+            </Selecao>
+          )}
+        </Campo>
+        <Campo rotulo="Observações">
+          {(p) => <AreaTexto {...p} rows={3} value={observacoes} onChange={(e) => setObservacoes(e.target.value)} />}
+        </Campo>
 
         <Campo rotulo="Prioridade">
           {(p) => (

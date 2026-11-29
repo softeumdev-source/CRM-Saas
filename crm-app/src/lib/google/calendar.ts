@@ -71,6 +71,8 @@ export async function criarEvento(params: {
   minutos: number;
   convidados: Convidado[];
   requestId: string;
+  /** Endereço da reunião presencial (o Meet continua no evento). */
+  local?: string;
 }): Promise<EventoCriado> {
   const token = await accessTokenDe(params.usuarioId);
   const fim = new Date(params.inicio.getTime() + params.minutos * 60_000);
@@ -81,6 +83,7 @@ export async function criarEvento(params: {
     start: { dateTime: params.inicio.toISOString(), timeZone: FUSO },
     end: { dateTime: fim.toISOString(), timeZone: FUSO },
     attendees: params.convidados.map((c) => ({ email: c.email, displayName: c.nome || undefined })),
+    ...(params.local ? { location: params.local } : {}),
     conferenceData: {
       createRequest: {
         requestId: params.requestId,

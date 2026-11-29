@@ -45,6 +45,8 @@ function semDuplicadas<T extends { id: string }>(lista: T[]): T[] {
 const STATUS_TOM: Record<string, Tom> = {
   rascunho: "neutro",
   enviada: "info",
+  aceita: "ok",
+  recusada: "risco",
   assinada: "ok",
   cancelada: "risco",
 };
@@ -55,6 +57,8 @@ const STATUS_TOM: Record<string, Tom> = {
 const ROTULO_STATUS: Record<string, string> = {
   rascunho: "Gerada",
   enviada: "Enviada",
+  aceita: "Aceita",
+  recusada: "Recusada",
   assinada: "Assinada",
   cancelada: "Cancelada",
 };
@@ -509,9 +513,33 @@ export function PropostaTab({
                           <Selo tom="risco" icone={AlertTriangle}>Vencida · gere nova</Selo>
                         </span>
                       )}
-                      <Selo tom={STATUS_TOM[p.status] ?? "neutro"}>
-                        {ROTULO_STATUS[p.status] ?? p.status}
-                      </Selo>
+                      {!ehContrato && p.status !== "assinada" ? (
+                        // A situação da proposta se muda à mão, como no Softeum
+                        // CRM: o cliente respondeu "aceito" ou "não vamos seguir".
+                        <select
+                          value={p.status}
+                          aria-label={`Situação da proposta ${p.numero}`}
+                          onChange={async (e) => {
+                            const status = e.target.value;
+                            const antes = p.status;
+                            setPropostas((prev) => prev.map((x) => (x.id === p.id ? { ...x, status } : x)));
+                            const { error } = await createClient().from("propostas").update({ status }).eq("id", p.id);
+                            if (error) {
+                              setPropostas((prev) => prev.map((x) => (x.id === p.id ? { ...x, status: antes } : x)));
+                              setErro(`Não foi possível mudar a situação: ${error.message}`);
+                            }
+                          }}
+                          className="foco rounded-full border border-fio bg-superficie px-2.5 py-1 text-rotulo font-semibold text-tinta"
+                        >
+                          {["rascunho", "enviada", "aceita", "recusada", "cancelada"].map((st) => (
+                            <option key={st} value={st}>
+                              {ROTULO_STATUS[st]}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <Selo tom={STATUS_TOM[p.status] ?? "neutro"}>{ROTULO_STATUS[p.status] ?? p.status}</Selo>
+                      )}
                     </div>
                   </div>
 

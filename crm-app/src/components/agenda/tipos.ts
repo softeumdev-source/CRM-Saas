@@ -128,3 +128,59 @@ export type ReuniaoParaEditar = {
   /** Tem convite no Google — é o que decide se o cliente será avisado. */
   temConvite: boolean;
 };
+
+/**
+ * Os modelos de reunião do Softeum CRM: um clique preenche título, convite e
+ * duração. {empresa} e {primeiro_nome} vêm do negócio.
+ */
+export const MODELOS_DE_REUNIAO = [
+  {
+    chave: "demo",
+    rotulo: "Demonstração",
+    minutos: 30,
+    titulo: "Demonstração Softeum · {empresa}",
+    texto:
+      "Olá {primeiro_nome}, tudo bem?\n\nConforme combinamos, segue o convite para a demonstração da Softeum.\n\nVou mostrar, com um pedido real da {empresa}, como a Softeum recebe os pedidos por e-mail e WhatsApp (em PDF, Excel, Word ou imagem), valida cliente, produtos, preços e quantidades e lança tudo direto no seu ERP, sem digitação.\n\nSe puder, separe 2 ou 3 pedidos recentes para usarmos como exemplo.\n\nAté lá!",
+  },
+  {
+    chave: "diag",
+    rotulo: "Diagnóstico",
+    minutos: 30,
+    titulo: "Diagnóstico do recebimento de pedidos · {empresa}",
+    texto:
+      "Olá {primeiro_nome}, tudo bem?\n\nSegue o convite para a nossa conversa rápida.\n\nA ideia é entender como os pedidos chegam hoje na {empresa}: por quais canais, em quais formatos, qual o volume por mês e quanto tempo a equipe gasta digitando no ERP. Com isso, te mostro onde a automação de pedidos da Softeum faz mais diferença para vocês.\n\nNão precisa preparar nada.",
+  },
+  {
+    chave: "proposta",
+    rotulo: "Apresentar proposta",
+    minutos: 45,
+    titulo: "Proposta Softeum · {empresa}",
+    texto:
+      "Olá {primeiro_nome}, tudo bem?\n\nSegue o convite para apresentarmos a proposta da Softeum para a {empresa}: o plano de automação de pedidos, a franquia mensal, os valores e o cronograma de implantação.\n\nFique à vontade para chamar quem participa da decisão.",
+  },
+  {
+    chave: "kickoff",
+    rotulo: "Kickoff de implantação",
+    minutos: 60,
+    titulo: "Kickoff de implantação Softeum · {empresa}",
+    texto:
+      "Olá {primeiro_nome}, tudo bem?\n\nQue bom ter a {empresa} com a gente! Segue o convite para o kickoff da implantação da Softeum.\n\nVamos alinhar o acesso ao ERP, os modelos de pedido que vocês recebem por e-mail e WhatsApp e o calendário até o go-live.\n\nSe possível, traga quem cuida do ERP e alguém da equipe que recebe os pedidos.",
+  },
+  {
+    chave: "retomar",
+    rotulo: "Retomar conversa",
+    minutos: 30,
+    titulo: "Conversa Softeum · {empresa}",
+    texto:
+      "Olá {primeiro_nome}, tudo bem?\n\nSegue o convite para retomarmos nossa conversa sobre a automação de pedidos da {empresa}.\n\nTrago as novidades da Softeum e tiramos as dúvidas que ficaram em aberto.",
+  },
+] as const;
+
+export function preencherReuniao(
+  texto: string,
+  n: { titulo: string; contato: { nome: string; empresa: string | null } | null } | null,
+): string {
+  const empresa = n?.contato?.empresa || n?.titulo || "sua empresa";
+  const primeiro = (n?.contato?.nome || "").trim().split(/\s+/)[0] || "tudo bem";
+  return texto.replace(/\{empresa\}/g, empresa).replace(/\{primeiro_nome\}/g, primeiro);
+}

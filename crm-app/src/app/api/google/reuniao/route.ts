@@ -97,7 +97,13 @@ async function atividadeDaChamada(
 }
 
 export async function POST(request: Request) {
-  const { negocioId, quando, minutos, titulo, descricao, convite } = await request.json();
+  const { negocioId, quando, minutos, titulo, descricao, convite, convidadosExtras, local } = await request.json();
+  // Outros convidados: só endereço com cara de e-mail, no máximo 10.
+  const extras: string[] = (Array.isArray(convidadosExtras) ? convidadosExtras : [])
+    .map((e: unknown) => String(e).trim())
+    .filter((e: string) => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(e))
+    .slice(0, 10);
+  const localFinal = typeof local === "string" && local.trim() ? local.trim().slice(0, 300) : undefined;
 
   if (!negocioId) return NextResponse.json({ error: "negocioId é obrigatório." }, { status: 422 });
   if (!quando) return NextResponse.json({ error: "Escolha a data e a hora." }, { status: 422 });
@@ -159,9 +165,10 @@ export async function POST(request: Request) {
   const alvo = { contato: { nome: contato?.nome || "", empresa: contato?.empresa ?? null } };
   const assina = await quemAssina(supabase, usuarioAtual?.tenant_id);
   const tituloFinal = (typeof titulo === "string" && titulo.trim()) || tituloSugerido(alvo);
-  const descricaoFinal =
+  const descricaoBase =
     (typeof descricao === "string" && descricao.trim()) ||
     descricaoSugerida(alvo, minutosFinais, assina);
+  const descricaoFinal = localFinal ? `${descricaoBase}\n\nLocal: ${localFinal}` : descricaoBase;
   const quandoIso = inicio.toISOString();
 
   const { data: atividade, error: erroInsert } = await supabase
@@ -200,8 +207,12 @@ export async function POST(request: Request) {
       descricao: descricaoFinal,
       inicio,
       minutos: minutosFinais,
-      convidados: [{ email: email!, nome: contato?.nome }],
+      convidados: [
+        { email: email!, nome: contato?.nome },
+        ...extras.filter((e) => e.toLowerCase() !== email!.toLowerCase()).map((e) => ({ email: e })),
+      ],
       requestId: `crm-${atividade.id}`,
+      local: localFinal,
     });
   } catch (e) {
     // A reunião EXISTE no CRM; o que faltou foi o convite. Dizer isso — em vez

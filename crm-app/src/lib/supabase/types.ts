@@ -384,6 +384,14 @@ export type Database = {
           cargo: string | null
           cidade: string | null
           cnpj: string | null
+          cep: string | null
+          endereco: string | null
+          erp: string | null
+          observacoes: string | null
+          pedidos_mes: number | null
+          razao_social: string | null
+          representante_cpf: string | null
+          segmento: string | null
           criado_em: string | null
           email: string | null
           empresa: string | null
@@ -405,6 +413,14 @@ export type Database = {
           cargo?: string | null
           cidade?: string | null
           cnpj?: string | null
+          cep?: string | null
+          endereco?: string | null
+          erp?: string | null
+          observacoes?: string | null
+          pedidos_mes?: number | null
+          razao_social?: string | null
+          representante_cpf?: string | null
+          segmento?: string | null
           criado_em?: string | null
           email?: string | null
           empresa?: string | null
@@ -426,6 +442,14 @@ export type Database = {
           cargo?: string | null
           cidade?: string | null
           cnpj?: string | null
+          cep?: string | null
+          endereco?: string | null
+          erp?: string | null
+          observacoes?: string | null
+          pedidos_mes?: number | null
+          razao_social?: string | null
+          representante_cpf?: string | null
+          segmento?: string | null
           criado_em?: string | null
           email?: string | null
           empresa?: string | null

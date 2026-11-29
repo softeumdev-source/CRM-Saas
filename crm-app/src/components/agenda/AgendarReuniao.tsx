@@ -6,6 +6,8 @@ import { Alerta, AreaTexto, Botao, Campo, Entrada, Modal, Recuo, Selecao } from 
 import { PRESETS_AGENDAMENTO, dataDoPreset, paraInputDataHora } from "@/lib/atividades";
 // Os tipos vivem num arquivo SEM `"use client"` — ver o cabeçalho de `tipos.ts`.
 import {
+  MODELOS_DE_REUNIAO,
+  preencherReuniao,
   descricaoSugerida,
   duracaoLegivel,
   tituloSugerido,
@@ -100,6 +102,9 @@ export function AgendarReuniao({
   const [tituloEditado, setTituloEditado] = useState<string | null>(edicao?.titulo ?? null);
   const [descricaoEditada, setDescricaoEditada] = useState<string | null>(edicao?.descricao ?? null);
   const [querConvite, setQuerConvite] = useState(true);
+  const [modelo, setModelo] = useState<string | null>(null);
+  const [convidadosExtras, setConvidadosExtras] = useState("");
+  const [local, setLocal] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -173,6 +178,11 @@ export function AgendarReuniao({
                 titulo: titulo.trim() || undefined,
                 descricao: descricao.trim() || undefined,
                 convite,
+                convidadosExtras: convidadosExtras
+                  .split(/[,;\s]+/)
+                  .map((e) => e.trim())
+                  .filter(Boolean),
+                local: local.trim() || undefined,
               },
         ),
       });
@@ -246,6 +256,32 @@ export function AgendarReuniao({
           </Campo>
         )}
 
+        {!editando && (
+          <div>
+            <p className="mb-1.5 text-rotulo font-medium text-tinta-suave">Tipo de reunião</p>
+            <div className="flex flex-wrap gap-1.5">
+              {MODELOS_DE_REUNIAO.map((m) => (
+                <button
+                  key={m.chave}
+                  type="button"
+                  aria-pressed={modelo === m.chave}
+                  onClick={() => {
+                    setModelo(m.chave);
+                    setTituloEditado(preencherReuniao(m.titulo, escolhido));
+                    setDescricaoEditada(preencherReuniao(m.texto, escolhido));
+                    setMinutos(String(m.minutos));
+                  }}
+                  className={`foco rounded-full border px-3 py-1.5 text-rotulo font-semibold transition-colors duration-150 ease-out ${
+                    modelo === m.chave ? "border-acento bg-acento-fraco text-acento" : "border-fio text-tinta-suave hover:text-tinta"
+                  }`}
+                >
+                  {m.rotulo}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <Campo rotulo="Título" dica="É o que o cliente vê na agenda dele. Edite à vontade.">
           {(props) => (
             <Entrada
@@ -299,6 +335,26 @@ export function AgendarReuniao({
             </Selecao>
           )}
         </Campo>
+
+        {!editando && (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Campo rotulo="Outros convidados" dica="E-mails separados por vírgula.">
+              {(props) => (
+                <Entrada
+                  {...props}
+                  value={convidadosExtras}
+                  onChange={(e) => setConvidadosExtras(e.target.value)}
+                  placeholder="socio@empresa.com"
+                />
+              )}
+            </Campo>
+            <Campo rotulo="Local (presencial)" dica="Vazio = online, pelo Meet.">
+              {(props) => (
+                <Entrada {...props} value={local} onChange={(e) => setLocal(e.target.value)} placeholder="Endereço" />
+              )}
+            </Campo>
+          </div>
+        )}
 
         <Campo rotulo="Pauta" dica="Vai no corpo do convite que o cliente recebe.">
           {(props) => (

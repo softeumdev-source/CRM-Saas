@@ -8,9 +8,11 @@ import { createClient } from "@/lib/supabase/client";
 import { useSincronizacao } from "@/lib/supabase/realtime";
 import { KanbanBoard } from "@/components/KanbanBoard";
 import { Vazio } from "@/components/ui/Cartao";
-import { AreaTexto, Botao, Campo, Modal } from "@/components/ui";
+import { Botao, Modal } from "@/components/ui";
+import { RetomarDepois } from "@/components/negocio/RetomarDepois";
+import { MotivoDaPerda } from "@/components/negocio/MotivoDaPerda";
 import { NewLeadModal } from "@/components/NewLeadModal";
-import { fecharNegocio, moverEtapa } from "@/lib/negocios";
+import { fecharNegocio, marcarRetomada, moverEtapa } from "@/lib/negocios";
 import { etapasParaEscolher, recorteDeFunil, type Pipeline } from "@/lib/pipelines";
 import {
   CARDS_POR_ETAPA,
@@ -38,8 +40,8 @@ import {
 } from "@/lib/board";
 import type { ColunaDoBoard } from "@/components/KanbanBoard";
 import type { EtapaPipeline, NegocioComRelacoes, Usuario } from "@/lib/types";
-import { formatarMoeda, negocioEstaFechado, resultadoDaEtapa } from "@/lib/types";
-import { estaAtrasada, ordenarPorCadencia, proximaAtividade, temAtividadeHoje } from "@/lib/atividades";
+import { MOTIVOS_DE_PERDA, formatarMoeda, negocioEstaFechado, resultadoDaEtapa } from "@/lib/types";
+import { diasSemContato, estaAtrasada, ordenarPorCadencia, proximaAtividade, temAtividadeHoje } from "@/lib/atividades";
 
 type Foco = "todos" | "respondeu" | "aprovacao" | "atencao" | "atrasados" | "sem_agenda";
 
@@ -225,6 +227,8 @@ export function KanbanPageClient({
   const primeiroForaDoFunil = foraDoFunil[0];
   const buscando = buscaAtiva && resultadoDaBusca?.termo !== termoBusca;
   const [foco, setFoco] = useState<Foco>("todos");
+  // "Sem atividade há N dias ou mais" (Softeum CRM). Só negócios em aberto.
+  const [parado, setParado] = useState<number | null>(null);
   /**
    * O board ocupando a janela inteira.
    *
@@ -415,11 +419,19 @@ export function KanbanPageClient({
     ],
   });
 
+  // Soltar em "Retomar contato" pergunta QUANDO (como no Softeum CRM): sem
+  // data, o lead ficaria parado na coluna para sempre.
+  const [retomandoCard, setRetomandoCard] = useState<{ negocioId: string; etapaId: string } | null>(null);
+
   const moverNegocio = useCallback(
-    async (negocioId: string, etapaId: string) => {
+    async (negocioId: string, etapaId: string, jaPerguntou = false) => {
       const atual = negocios.find((n) => n.id === negocioId);
       if (!atual || atual.etapa_id === etapaId) return;
       const etapa = etapas.find((et) => et.id === etapaId);
+      if (etapa?.funcao === "nutricao" && !jaPerguntou) {
+        setRetomandoCard({ negocioId, etapaId });
+        return;
+      }
       const anterior = negocios;
       const agora = new Date().toISOString();
       // Arrastar para "Fechado (Ganho)"/"Perdido" fecha o negócio; arrastar de
@@ -483,11 +495,11 @@ export function KanbanPageClient({
   // kanban simplesmente não era possível.
   // ─────────────────────────────────────────────────────────────────────────
   const [fechando, setFechando] = useState<{ negocioId: string; ganho: boolean } | null>(null);
-  const [motivoPerda, setMotivoPerda] = useState("");
+  const [motivoPerda, setMotivoPerda] = useState<string>(MOTIVOS_DE_PERDA[0]);
   const [fechandoAgora, setFechandoAgora] = useState(false);
 
   const abrirFechamento = useCallback((negocioId: string, ganho: boolean) => {
-    setMotivoPerda("");
+    setMotivoPerda(MOTIVOS_DE_PERDA[0]);
     setErro(null);
     setAviso(null);
     setFechando({ negocioId, ganho });
@@ -555,6 +567,11 @@ export function KanbanPageClient({
 
     return base.filter((n) => {
       if (responsavel !== "todos" && n.responsavel_id !== responsavel) return false;
+      if (parado !== null) {
+        if (negocioEstaFechado(n)) return false;
+        const d = diasSemContato(n);
+        if (d !== null && d < parado) return false;
+      }
 
       if (foco !== "todos") {
         const proxima = proximaAtividade(n.atividades_pendentes);
@@ -598,7 +615,18 @@ export function KanbanPageClient({
     // `aprovacoes` PRECISA estar aqui: sem ela a lista não recalcularia quando
     // alguém aprovasse um e-mail, e o card ficaria no filtro depois de sair da
     // fila.
-  }, [negocios, achados, busca, foco, responsavel, aprovacoes]);
+  }, [negocios, achados, busca, foco, responsavel, aprovacoes, parado]);
+
+  /** Quantos negócios abertos estão parados há N dias ou mais, para cada opção. */
+  const contagemParados = useMemo(() => {
+    const abertos = negocios.filter((n) => !negocioEstaFechado(n));
+    const conta = (dias: number) =>
+      abertos.filter((n) => {
+        const d = diasSemContato(n);
+        return d === null || d >= dias;
+      }).length;
+    return { 3: conta(3), 7: conta(7), 15: conta(15), 30: conta(30) } as Record<number, number>;
+  }, [negocios]);
 
   const resumo = useMemo(() => {
     const abertos = filtrados.filter((n) => !negocioEstaFechado(n));
@@ -809,11 +837,13 @@ export function KanbanPageClient({
     setModalAberto(true);
   };
 
-  const filtroAtivo = foco !== "todos" || busca.trim() !== "" || (usuarioAtual.role === "admin" && responsavel !== "todos");
+  const filtroAtivo =
+    foco !== "todos" || parado !== null || busca.trim() !== "" || (usuarioAtual.role === "admin" && responsavel !== "todos");
 
   const limparFiltros = () => {
     setBusca("");
     setFoco("todos");
+    setParado(null);
     if (usuarioAtual.role === "admin") setResponsavel("todos");
   };
 
@@ -874,6 +904,9 @@ export function KanbanPageClient({
               atrasados: resumo.atrasados,
               sem_agenda: resumo.semAgenda,
             }}
+            parado={parado}
+            aoEscolherParado={setParado}
+            contagemParados={contagemParados}
             responsaveis={usuarioAtual.role === "admin" ? responsaveis : null}
             responsavel={responsavel}
             aoEscolherResponsavel={setResponsavel}
@@ -883,6 +916,9 @@ export function KanbanPageClient({
             <EtiquetaDeFiltro aoRemover={() => setFoco("todos")}>
               {FOCOS.find((f) => f.chave === foco)?.label}
             </EtiquetaDeFiltro>
+          )}
+          {parado !== null && (
+            <EtiquetaDeFiltro aoRemover={() => setParado(null)}>Sem atividade há {parado}+ dias</EtiquetaDeFiltro>
           )}
           {usuarioAtual.role === "admin" && responsavel !== "todos" && (
             <EtiquetaDeFiltro aoRemover={() => setResponsavel("todos")}>
@@ -1083,20 +1119,28 @@ export function KanbanPageClient({
               O negócio vai para a etapa de perda, com probabilidade 0%. O motivo fica no
               histórico do lead e é o que alimenta o relatório de perdas.
             </p>
-            <Campo rotulo="Motivo da perda" dica="Opcional, mas é o que explica a perda depois.">
-              {(props) => (
-                <AreaTexto
-                  {...props}
-                  rows={3}
-                  value={motivoPerda}
-                  onChange={(e) => setMotivoPerda(e.target.value)}
-                  placeholder="Ex.: preço acima do orçamento; escolheu concorrente; sem fit com o produto."
-                />
-              )}
-            </Campo>
+            <MotivoDaPerda aoMudar={setMotivoPerda} />
           </div>
         )}
       </Modal>
+
+      {retomandoCard && (
+        <RetomarDepois
+          empresa={(() => {
+            const n = negocios.find((x) => x.id === retomandoCard.negocioId);
+            return n?.contato?.empresa || n?.contato?.nome || n?.titulo || "Este lead";
+          })()}
+          aoFechar={() => setRetomandoCard(null)}
+          aoConfirmar={async (quando, motivo) => {
+            const { negocioId, etapaId } = retomandoCard;
+            await moverNegocio(negocioId, etapaId, true);
+            const r = await marcarRetomada({ negocioId, quando, motivo, usuarioId: usuarioAtual.id });
+            if (!r.ok) return `O card foi movido, mas a data não foi guardada: ${r.erro}`;
+            setRetomandoCard(null);
+            void recarregar();
+          }}
+        />
+      )}
 
       {modalAberto && (
         <NewLeadModal
@@ -1121,6 +1165,9 @@ function FiltrosDoBoard({
   foco,
   aoEscolherFoco,
   contagens,
+  parado,
+  aoEscolherParado,
+  contagemParados,
   responsaveis,
   responsavel,
   aoEscolherResponsavel,
@@ -1129,13 +1176,16 @@ function FiltrosDoBoard({
   foco: Foco;
   aoEscolherFoco: (f: Foco) => void;
   contagens: Record<Foco, number>;
+  parado: number | null;
+  aoEscolherParado: (dias: number | null) => void;
+  contagemParados: Record<number, number>;
   responsaveis: Usuario[] | null;
   responsavel: string;
   aoEscolherResponsavel: (id: string) => void;
   aoLimpar: () => void;
 }) {
   const [aberto, setAberto] = useState(false);
-  const ativos = (foco !== "todos" ? 1 : 0) + (responsaveis && responsavel !== "todos" ? 1 : 0);
+  const ativos = (foco !== "todos" ? 1 : 0) + (parado !== null ? 1 : 0) + (responsaveis && responsavel !== "todos" ? 1 : 0);
 
   useEffect(() => {
     if (!aberto) return;
@@ -1192,6 +1242,38 @@ function FiltrosDoBoard({
                 </button>
               );
             })}
+          </div>
+          <p className="mb-2 mt-4 text-rotulo font-semibold text-tinta-suave">Sem atividade há</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[3, 7, 15, 30].map((d) => {
+              const on = parado === d;
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => aoEscolherParado(on ? null : d)}
+                  aria-pressed={on}
+                  className={`foco inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-rotulo font-semibold transition-colors duration-150 ease-out ${
+                    on ? "border-acento bg-acento-fraco text-acento" : "border-fio bg-superficie text-tinta-suave hover:text-tinta"
+                  }`}
+                >
+                  {d}+ dias
+                  <span className="rounded bg-recuo px-1.5 text-tinta-suave tabular">{contagemParados[d]}</span>
+                </button>
+              );
+            })}
+            <label className="inline-flex items-center gap-1 text-rotulo text-tinta-suave">
+              <input
+                type="number"
+                min={1}
+                aria-label="Outro número de dias"
+                placeholder="outro"
+                value={parado !== null && ![3, 7, 15, 30].includes(parado) ? parado : ""}
+                onChange={(e) => aoEscolherParado(e.target.value ? Math.max(1, Number(e.target.value)) : null)}
+                className="foco w-16 rounded-lg border border-fio bg-superficie px-2 py-1.5 text-rotulo text-tinta"
+              />
+              dias
+            </label>
           </div>
           {responsaveis && (
             <label className="mt-4 block">

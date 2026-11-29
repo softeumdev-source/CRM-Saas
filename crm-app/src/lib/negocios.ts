@@ -235,3 +235,53 @@ export async function encerrarCadenciaPorReuniao(
   if (error) return { ok: false, erro: error.message };
   return { ok: true };
 }
+
+/**
+ * "Retomar depois", como no Softeum CRM: grava a data em que o lead volta e
+ * registra o motivo no histórico. Quem chama já moveu (ou move) o card para a
+ * etapa de nutrição; nessa data ele volta sozinho, com a cadência de
+ * reaquecimento.
+ */
+export async function marcarRetomada({
+  negocioId,
+  quando,
+  motivo,
+  usuarioId,
+}: {
+  negocioId: string;
+  /** `AAAA-MM-DD`. Grava às 9h do dia, no fuso de quem marcou. */
+  quando: string;
+  motivo: string | null;
+  usuarioId: string;
+}): Promise<{ ok: true; retomarEm: string } | { ok: false; erro: string }> {
+  const supabase = createClient();
+  const retomarEm = new Date(`${quando}T09:00`).toISOString();
+  const { error } = await supabase
+    .from("negocios")
+    .update({ retomar_em: retomarEm, atualizado_em: new Date().toISOString() })
+    .eq("id", negocioId);
+  if (error) return { ok: false, erro: error.message };
+  const [a, m, d] = quando.split("-");
+  await supabase.from("atividades").insert({
+    negocio_id: negocioId,
+    usuario_id: usuarioId,
+    tipo: "nota",
+    concluida: true,
+    titulo: `Retomar contato em ${d}/${m}/${a}`,
+    descricao: motivo ? `Motivo: ${motivo}` : null,
+  });
+  return { ok: true, retomarEm };
+}
+
+/** Abrir o WhatsApp conta como contato: entra no histórico e zera o "sem atividade". */
+export async function registrarWhatsappAberto(negocioId: string, usuarioId?: string): Promise<void> {
+  const supabase = createClient();
+  const quem = usuarioId ?? (await supabase.auth.getSession()).data.session?.user.id ?? null;
+  await supabase.from("atividades").insert({
+    negocio_id: negocioId,
+    usuario_id: quem,
+    tipo: "whatsapp",
+    concluida: true,
+    titulo: "Conversa aberta no WhatsApp Web",
+  });
+}

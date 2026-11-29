@@ -218,7 +218,7 @@ export function valoresIniciais(
       modulo_email: true,
       modulo_whatsapp: false,
       vendedor_ia: false,
-      erp_cliente: "",
+      erp_cliente: contato?.erp || "",
       setup_valor: `R$ ${dinheiro(setup)}`,
       setup_pagamento: "À vista",
       pedidos_incluidos: franquia || "0",
@@ -243,6 +243,9 @@ export function valoresIniciais(
   const representante = contato?.nome || "";
   const cargo = contato?.cargo || "";
   const cidadeUf = [contato?.cidade, contato?.estado].filter(Boolean).join("/");
+  // Os dados cadastrais da aba "Dados do cliente" valem mais que o nome fantasia.
+  const razao = contato?.razao_social || empresa;
+  const enderecoCompleto = [contato?.endereco, contato?.cep && `CEP ${contato.cep}`, cidadeUf].filter(Boolean).join(", ");
   const iaContratado = pc ? pc.vendedor_ia === true : false;
   const daProposta: Valores = pc
     ? {
@@ -267,9 +270,9 @@ export function valoresIniciais(
     : {};
 
   return {
-    cliente_razao: empresa,
+    cliente_razao: razao,
     cliente_cnpj: contato?.cnpj || "",
-    cliente_endereco: cidadeUf,
+    cliente_endereco: enderecoCompleto,
     cliente_representante_nome_cargo: [representante, cargo].filter(Boolean).join(", "),
     modulo_email: true,
     modulo_whatsapp: false,
@@ -291,11 +294,11 @@ export function valoresIniciais(
     servicos_adicionais: "Não há",
     condicoes_especiais: "Não há",
     aprovado_por: "",
-    anexo_razao_cnpj: [empresa, contato?.cnpj].filter(Boolean).join(" / "),
+    anexo_razao_cnpj: [razao, contato?.cnpj].filter(Boolean).join(" / "),
     contas_email: "",
     numero_whatsapp: contato?.whatsapp || "",
     usuarios: "ilimitados, conforme plano",
-    erp_versao: "",
+    erp_versao: contato?.erp || "",
     integracao: "API",
     email_softeum: usuario.email || "",
     email_cliente: contato?.email || "",
@@ -317,7 +320,7 @@ export function valoresIniciais(
     softeum_executivo_cpf: "",
     cliente_representante_nome: representante,
     cliente_representante_cargo: cargo,
-    cliente_representante_cpf: "",
+    cliente_representante_cpf: contato?.representante_cpf || "",
     testemunha1_nome: "",
     testemunha1_cpf: "",
     testemunha2_nome: "",

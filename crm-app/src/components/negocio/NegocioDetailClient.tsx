@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
-import { ArrowRightLeft, CalendarClock, CalendarPlus, ChevronRight, FileSignature, FileText, Mail, MessageCircle, Pencil, Phone, Presentation, RotateCcw, ScrollText, Send, Trophy, User, X, XCircle, ChevronDown } from "lucide-react";
+import { ArrowRightLeft, CalendarClock, CalendarPlus, ChevronRight, FileSignature, FileText, Mail, MessageCircle, Pencil, Phone, Presentation, RotateCcw, ScrollText, Send, Trophy, User, X, XCircle, ChevronDown, Trash2 } from "lucide-react";
 import { DocumentoModal } from "@/components/negocio/DocumentoModal";
 import type { TipoDocumento } from "@/lib/documentos/campos";
 import type { Anexo } from "@/lib/anexosUpload";
@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useSincronizacao } from "@/lib/supabase/realtime";
 import type { EtapaPipeline, NegocioComRelacoes, Plano, PropostaComRelacoes, Usuario } from "@/lib/types";
-import { SELECT_NEGOCIO_COMPLETO, formatarMoeda, iniciais, resultadoDaEtapa, type Aba } from "@/lib/types";
+import { MOTIVOS_DE_PERDA, SELECT_NEGOCIO_COMPLETO, formatarMoeda, iniciais, resultadoDaEtapa, rotuloDaOrigem, type Aba } from "@/lib/types";
 import { linkDeEmail, linkDeTelefone, linkDoWhatsapp } from "@/lib/contato";
 import {
   descreverPrazo,
@@ -38,8 +38,8 @@ import {
 import type { Pipeline } from "@/lib/pipelines";
 import {
   Abas,
-  AreaTexto,
   Botao,
+  Confirmar,
   Campo,
   Modal,
   Selecao,
@@ -48,6 +48,9 @@ import {
   type Aba as ItemDeAba,
 } from "@/components/ui";
 import { MoverDeFunil } from "@/components/negocio/MoverDeFunil";
+import { RetomarDepois } from "@/components/negocio/RetomarDepois";
+import { MotivoDaPerda } from "@/components/negocio/MotivoDaPerda";
+import { marcarRetomada, registrarWhatsappAberto } from "@/lib/negocios";
 import { AgendarReuniao } from "@/components/agenda/AgendarReuniao";
 
 // A ordem e os nomes do Softeum CRM: a ficha abre no e-mail, que e onde o
@@ -210,7 +213,32 @@ export function NegocioDetailClient({
   // sequencia, sem como voltar atras no meio e com o motivo da perda digitado
   // numa caixa de sistema. Agora e uma decisao so, dentro do app.
   const [encerrando, setEncerrando] = useState<boolean | null>(null);
-  const [motivoPerda, setMotivoPerda] = useState("");
+  const [motivoPerda, setMotivoPerda] = useState<string>(MOTIVOS_DE_PERDA[0]);
+  const [retomando, setRetomando] = useState(false);
+  const [excluindoNegocio, setExcluindoNegocio] = useState(false);
+  // "Na etapa há X dias": a última entrada do negócio na etapa atual.
+  const [diasNaEtapa, setDiasNaEtapa] = useState<number | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void createClient()
+      .from("negocio_etapa_historico")
+      .select("entrou_em")
+      .eq("negocio_id", negocio.id)
+      .order("entrou_em", { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!vivo) return;
+        setDiasNaEtapa(
+          data?.entrou_em
+            ? Math.max(0, Math.floor((Date.now() - new Date(data.entrou_em).getTime()) / 86_400_000))
+            : null,
+        );
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [negocio.id, negocio.etapa_id]);
 
   const encerrarNegocio = async (ganho: boolean, motivo: string | null) => {
     const etapaAlvo = etapas.find((e) => resultadoDaEtapa(e) === ganho);
@@ -457,7 +485,7 @@ export function NegocioDetailClient({
     if (etapa.id === negocio.etapa_id) return;
     const resultado = resultadoDaEtapa(etapa);
     if (resultado !== null) {
-      setMotivoPerda("");
+      setMotivoPerda(MOTIVOS_DE_PERDA[0]);
       setEncerrando(resultado);
       return;
     }
@@ -502,7 +530,7 @@ export function NegocioDetailClient({
           {/* "Retomar depois" do Softeum: leva o lead para a etapa de nutricao,
               onde o painel lateral pede a data em que ele volta. */}
           {etapaDeNutricao && !emNutricao && (
-            <Botao tamanho="sm" icone={RotateCcw} onClick={() => void mudarEtapa(etapaDeNutricao.id)}>
+            <Botao tamanho="sm" icone={RotateCcw} onClick={() => setRetomando(true)}>
               Retomar depois
             </Botao>
           )}
@@ -535,7 +563,7 @@ export function NegocioDetailClient({
           {podeFechar.ganho && (
             <button
               onClick={() => {
-                setMotivoPerda("");
+                setMotivoPerda(MOTIVOS_DE_PERDA[0]);
                 setEncerrando(true);
               }}
               className="foco inline-flex items-center gap-1.5 rounded-lg bg-ok-solido px-2.5 py-1.5 text-rotulo font-semibold text-ok-tinta transition-[background-color,scale] duration-150 ease-out hover:bg-ok-solido-hover active:scale-98 pointer-coarse:min-h-11"
@@ -546,12 +574,23 @@ export function NegocioDetailClient({
           {podeFechar.perda && (
             <button
               onClick={() => {
-                setMotivoPerda("");
+                setMotivoPerda(MOTIVOS_DE_PERDA[0]);
                 setEncerrando(false);
               }}
               className="foco inline-flex items-center gap-1.5 rounded-lg border border-fio bg-superficie px-2.5 py-1.5 text-rotulo font-semibold text-risco transition-[background-color,scale] duration-150 ease-out hover:bg-risco-fraco active:scale-98 pointer-coarse:min-h-11"
             >
               <XCircle className="h-3.5 w-3.5" aria-hidden /> {entrega ? "Descartar" : "Perdido"}
+            </button>
+          )}
+          {usuarioAtual.role === "admin" && (
+            <button
+              type="button"
+              onClick={() => setExcluindoNegocio(true)}
+              title="Excluir negócio"
+              aria-label="Excluir negócio"
+              className="foco inline-flex items-center justify-center rounded-lg p-2 text-tinta-fraca transition-colors duration-150 ease-out hover:bg-risco-fraco hover:text-risco pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden />
             </button>
           )}
         </div>
@@ -664,6 +703,7 @@ export function NegocioDetailClient({
               href={linkDoWhatsapp(negocio.contato?.whatsapp || negocio.contato?.telefone)}
               titulo="Abrir conversa no WhatsApp"
               externo
+              aoClicar={() => void registrarWhatsappAberto(negocio.id, usuarioAtual.id)}
             >
               {negocio.contato?.whatsapp || negocio.contato?.telefone || (
                 <span className="text-tinta-fraca">Sem WhatsApp</span>
@@ -688,6 +728,11 @@ export function NegocioDetailClient({
                 <span className="truncate">{negocio.etapa?.nome || "—"}</span>
               </span>
             </LinhaLateral>
+            {diasNaEtapa !== null && (
+              <LinhaLateral rotulo="Na etapa há">
+                {diasNaEtapa === 0 ? "hoje" : `${diasNaEtapa} ${diasNaEtapa === 1 ? "dia" : "dias"}`}
+              </LinhaLateral>
+            )}
             <LinhaLateral rotulo="Sem atividade">
               <span
                 className={
@@ -775,7 +820,7 @@ export function NegocioDetailClient({
             <LinhaLateral rotulo="Cidade">
               {[negocio.contato?.cidade, negocio.contato?.estado].filter(Boolean).join(" / ") || "—"}
             </LinhaLateral>
-            <LinhaLateral rotulo="Origem">{negocio.contato?.origem || "—"}</LinhaLateral>
+            <LinhaLateral rotulo="Origem">{rotuloDaOrigem(negocio.contato?.origem)}</LinhaLateral>
             <LinhaLateral rotulo="Criado em">{formatarDataHora(negocio.criado_em)}</LinhaLateral>
             <button
               type="button"
@@ -836,6 +881,9 @@ export function NegocioDetailClient({
                     "Sem data de retomada: este lead fica parado aqui até alguém lembrar dele."
                   )}
                 </span>
+                <Botao tamanho="sm" onClick={() => setRetomando(true)}>
+                  {negocio.retomar_em ? "Alterar data" : "Definir data"}
+                </Botao>
               </div>
             )}
 
@@ -847,7 +895,10 @@ export function NegocioDetailClient({
              negócio — era um formulário de cadastro à esquerda e uma coluna
              dois terços vazia à direita. */
           atividades={atividades}
-          onAtualizarContato={(campos) => setNegocio((prev) => ({ ...prev, contato: { ...prev.contato!, ...campos } }))}
+          onAtualizarContato={(campos) => {
+            setNegocio((prev) => ({ ...prev, contato: { ...prev.contato!, ...campos } }));
+            void recarregar();
+          }}
         />
       )}
       {aba === "cadencia" && (
@@ -951,6 +1002,7 @@ export function NegocioDetailClient({
                   apoio={negocio.contato?.whatsapp || negocio.contato?.telefone || "Cadastre o número do cliente"}
                   href={linkDoWhatsapp(negocio.contato?.whatsapp || negocio.contato?.telefone)}
                   onClick={() => setAba("geral")}
+                  aoAbrirLink={() => void registrarWhatsappAberto(negocio.id, usuarioAtual.id)}
                 />
               </div>
             </section>
@@ -1044,6 +1096,41 @@ export function NegocioDetailClient({
         </Modal>
       )}
 
+      {retomando && (
+        <RetomarDepois
+          empresa={negocio.contato?.empresa || negocio.contato?.nome || negocio.titulo}
+          dataInicial={negocio.retomar_em ? negocio.retomar_em.slice(0, 10) : null}
+          aoFechar={() => setRetomando(false)}
+          aoConfirmar={async (quando, motivo) => {
+            if (!emNutricao && etapaDeNutricao) await mudarEtapa(etapaDeNutricao.id);
+            const r = await marcarRetomada({ negocioId: negocio.id, quando, motivo, usuarioId: usuarioAtual.id });
+            if (!r.ok) return `Não foi possível guardar a data: ${r.erro}`;
+            setNegocio((prev) => ({ ...prev, retomar_em: r.retomarEm }));
+            setRetomando(false);
+            void recarregar();
+          }}
+        />
+      )}
+
+      <Confirmar
+        aberto={excluindoNegocio}
+        titulo="Excluir negócio?"
+        descricao={
+          <>
+            <strong className="font-medium text-tinta">{negocio.contato?.empresa || negocio.titulo}</strong> e todo o
+            histórico dele (atividades, e-mails e propostas) serão apagados. Isso não pode ser desfeito.
+          </>
+        }
+        rotuloConfirmar="Excluir"
+        aoFechar={() => setExcluindoNegocio(false)}
+        aoConfirmar={async () => {
+          const { error } = await createClient().from("negocios").delete().eq("id", negocio.id);
+          if (error) return `Não foi possível excluir: ${error.message}`;
+          router.push(voltarPara);
+          router.refresh();
+        }}
+      />
+
       <Modal
         aberto={encerrando !== null}
         aoFechar={() => setEncerrando(null)}
@@ -1073,19 +1160,7 @@ export function NegocioDetailClient({
             </strong>{" "}
             sai do funil e passa a contar nas métricas de conversão.
           </p>
-          {encerrando === false && (
-            <Campo rotulo="Motivo da perda" dica="Opcional, mas é o que alimenta a análise do funil.">
-              {(p) => (
-                <AreaTexto
-                  {...p}
-                  rows={3}
-                  value={motivoPerda}
-                  onChange={(e) => setMotivoPerda(e.target.value)}
-                  placeholder="Preço acima do orçamento, escolheu concorrente, projeto adiado…"
-                />
-              )}
-            </Campo>
-          )}
+          {encerrando === false && <MotivoDaPerda aoMudar={setMotivoPerda} />}
         </div>
       </Modal>
 
@@ -1208,6 +1283,7 @@ function LinhaLateral({
   href,
   titulo,
   externo = false,
+  aoClicar,
   children,
 }: {
   icone?: typeof Mail;
@@ -1215,6 +1291,7 @@ function LinhaLateral({
   href?: string | null;
   titulo?: string;
   externo?: boolean;
+  aoClicar?: () => void;
   children: React.ReactNode;
 }) {
   const conteudo = (
@@ -1230,6 +1307,7 @@ function LinhaLateral({
       <a
         href={href}
         title={titulo}
+        onClick={aoClicar}
         {...(externo ? { target: "_blank", rel: "noopener noreferrer" } : {})}
         className={`foco ${classe} rounded-lg hover:text-acento`}
       >
@@ -1252,6 +1330,7 @@ function AcaoRapida({
   apoio,
   href,
   onClick,
+  aoAbrirLink,
 }: {
   icone: typeof Mail;
   tom: string;
@@ -1259,6 +1338,7 @@ function AcaoRapida({
   apoio: string;
   href?: string | null;
   onClick: () => void;
+  aoAbrirLink?: () => void;
 }) {
   const conteudo = (
     <>
@@ -1275,7 +1355,7 @@ function AcaoRapida({
     "foco flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors duration-150 ease-out hover:bg-recuo";
   if (href) {
     return (
-      <a href={href} target="_blank" rel="noopener noreferrer" className={classe}>
+      <a href={href} target="_blank" rel="noopener noreferrer" onClick={aoAbrirLink} className={classe}>
         {conteudo}
       </a>
     );

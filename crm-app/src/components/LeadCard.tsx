@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { linkDoWhatsapp } from "@/lib/contato";
+import { registrarWhatsappAberto } from "@/lib/negocios";
 import {
   AlertTriangle,
   CalendarClock,
@@ -329,7 +330,10 @@ export function LeadCard({
             href={linkWhats}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              void registrarWhatsappAberto(negocio.id);
+            }}
             title="Abrir WhatsApp"
             aria-label="Abrir WhatsApp"
             className="foco inline-flex h-8.5 w-8.5 items-center justify-center rounded-lg text-ok transition-colors duration-150 ease-out hover:bg-ok-fraco"

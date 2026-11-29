@@ -58,12 +58,19 @@ type Corpo = {
   propostaId?: string;
   /** Quais PDFs da proposta anexar. */
   propostaPartes?: ("comercial" | "tecnica")[];
+  /** Quem vai em cópia (Cc). */
+  copia?: string[];
 };
 
 export async function POST(request: Request) {
   const corpo = ((await request.json().catch(() => ({}))) || {}) as Corpo;
   const { negocioId, texto, chave, propostaId } = corpo;
   const anexoIds = Array.isArray(corpo.anexoIds) ? corpo.anexoIds.slice(0, ANEXOS_POR_MENSAGEM) : [];
+  // Só endereço com cara de e-mail, no máximo 10: o Cc vai no cabeçalho do MIME.
+  const copia = (Array.isArray(corpo.copia) ? corpo.copia : [])
+    .map((e) => String(e).trim())
+    .filter((e) => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(e))
+    .slice(0, 10);
   const propostaPartes = (corpo.propostaPartes || []).filter(
     (p): p is "comercial" | "tecnica" => p === "comercial" || p === "tecnica",
   );
@@ -300,6 +307,7 @@ export async function POST(request: Request) {
       canal: "email",
       status: "enviando",
       destino,
+      copia: copia.length > 0 ? copia : null,
       assunto,
       corpo: texto.trim(),
       corpo_formato: "texto",
@@ -365,6 +373,7 @@ export async function POST(request: Request) {
         // respondendo em nome de outra pessoa assinaria com o nome errado.
         nomeDeExibicao: quemAssinaAqui,
         para: destino,
+        copia,
         assunto,
         // O `comoCarta` saiu junto com a tarja e o card: o e-mail ja e texto
         // mais assinatura, que e o que uma resposta de gente parece. A logo

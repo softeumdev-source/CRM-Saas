@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { EtapaPipeline, Usuario } from "@/lib/types";
-import { operaNegocios } from "@/lib/types";
+import { ORIGENS_DO_NEGOCIO, operaNegocios } from "@/lib/types";
 import { Botao, Campo, Entrada, Modal, Selecao } from "@/components/ui";
 
 export function NewLeadModal({
@@ -42,6 +42,8 @@ export function NewLeadModal({
   const [telefone, setTelefone] = useState("");
   const [cnpj, setCnpj] = useState("");
   const [titulo, setTitulo] = useState("");
+  const [valor, setValor] = useState("");
+  const [origem, setOrigem] = useState<string>("indicacao");
   const [etapaId, setEtapaId] = useState(etapaInicial || etapas[0]?.id || "");
   // Quem opera negocio ja entra como dono; admin deixa no pool de proposito.
   const [responsavelId, setResponsavelId] = useState(operaNegocios(usuarioAtual) ? usuarioAtual.id : "");
@@ -96,7 +98,7 @@ export function NewLeadModal({
         telefone: telefone.trim() || null,
         cnpj: cnpj.trim() || null,
         responsavel_id: responsavelId || null,
-        origem: "manual",
+        origem: ehSdr ? "prospeccao" : origem,
       })
       .select()
       .single();
@@ -121,7 +123,8 @@ export function NewLeadModal({
       .insert({
         tenant_id: usuarioAtual.tenant_id,
         titulo: titulo.trim(),
-        valor: 0,
+        // "1.290,50" → 1290.5. Vazio é zero; a Proposta Comercial atualiza depois.
+        valor: Number(valor.replace(/\./g, "").replace(",", ".").replace(/[^\d.]/g, "")) || 0,
         contato_id: contato.id,
         responsavel_id: responsavelId || null,
         etapa_id: etapaId || null,
@@ -215,6 +218,32 @@ export function NewLeadModal({
               />
             )}
           </Campo>
+          {!ehSdr && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Campo rotulo="Valor mensal estimado (R$)" dica="A Proposta Comercial atualiza este valor.">
+                {(p) => (
+                  <Entrada
+                    {...p}
+                    inputMode="decimal"
+                    value={valor}
+                    onChange={(e) => setValor(e.target.value.replace(/[^\d.,]/g, ""))}
+                    placeholder="0,00"
+                  />
+                )}
+              </Campo>
+              <Campo rotulo="Origem">
+                {(p) => (
+                  <Selecao {...p} value={origem} onChange={(e) => setOrigem(e.target.value)}>
+                    {ORIGENS_DO_NEGOCIO.map((o) => (
+                      <option key={o.chave} value={o.chave}>
+                        {o.rotulo}
+                      </option>
+                    ))}
+                  </Selecao>
+                )}
+              </Campo>
+            </div>
+          )}
           {/* Mesma regra §9, e aqui ela pesa mais: os dois campos sao
               <select>, e texto de <option> nao quebra linha. Medido: com a
               coluna de 145px sobravam ~97px depois do px-3 e do pr-9 da seta —

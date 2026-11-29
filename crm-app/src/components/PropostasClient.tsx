@@ -38,6 +38,8 @@ export type LinhaDaProposta = {
 const SITUACAO: Record<string, [string, Tom]> = {
   rascunho: ["Gerada", "neutro"],
   enviada: ["Enviada", "info"],
+  aceita: ["Aceita", "ok"],
+  recusada: ["Recusada", "risco"],
   assinada: ["Assinada", "ok"],
   cancelada: ["Cancelada", "risco"],
 };
@@ -46,7 +48,8 @@ const FILTROS = [
   ["todas", "Todas"],
   ["comerciais", "Propostas comerciais"],
   ["contratos", "Contratos"],
-  ["assinadas", "Assinadas"],
+  ["aceitas", "Aceitas e assinadas"],
+  ["recusadas", "Recusadas"],
   ["canceladas", "Canceladas"],
 ] as const;
 type Filtro = (typeof FILTROS)[number][0];
@@ -73,7 +76,11 @@ export function PropostasClient({ propostas }: { propostas: LinhaDaProposta[] })
 
   const comerciais = propostas.filter((p) => !ehContrato(p));
   const abertas = comerciais.filter((p) => p.status === "rascunho" || p.status === "enviada");
-  const assinadas = propostas.filter((p) => p.status === "assinada");
+  const assinadas = propostas.filter((p) => p.status === "assinada" || p.status === "aceita");
+  const decididas = comerciais.filter((p) => ["aceita", "assinada", "recusada"].includes(p.status));
+  const taxaDeAceite = decididas.length
+    ? Math.round((decididas.filter((p) => p.status !== "recusada").length / decididas.length) * 100)
+    : 0;
   const contratos = propostas.filter(ehContrato);
   const soma = (l: LinhaDaProposta[]) => l.reduce((a, p) => a + mensal(p), 0);
   const ticket = comerciais.length ? soma(comerciais) / comerciais.length : 0;
@@ -82,7 +89,8 @@ export function PropostasClient({ propostas }: { propostas: LinhaDaProposta[] })
   const linhas = propostas.filter((p) => {
     if (filtro === "comerciais" && ehContrato(p)) return false;
     if (filtro === "contratos" && !ehContrato(p)) return false;
-    if (filtro === "assinadas" && p.status !== "assinada") return false;
+    if (filtro === "aceitas" && p.status !== "assinada" && p.status !== "aceita") return false;
+    if (filtro === "recusadas" && p.status !== "recusada") return false;
     if (filtro === "canceladas" && p.status !== "cancelada") return false;
     if (!termo) return true;
     return [p.numero, p.negocio?.titulo, p.negocio?.contato?.empresa, p.negocio?.contato?.nome, p.negocio?.responsavel?.nome, p.plano?.nome]
@@ -91,8 +99,8 @@ export function PropostasClient({ propostas }: { propostas: LinhaDaProposta[] })
 
   const indicadores: { rotulo: string; valor: string; apoio: string; tom?: string }[] = [
     { rotulo: "Em aberto (mensal)", valor: formatarMoeda(soma(abertas)), apoio: `${abertas.length} propostas comerciais` },
-    { rotulo: "Assinadas (mensal)", valor: formatarMoeda(soma(assinadas)), apoio: `${assinadas.length} assinadas`, tom: "text-ok" },
-    { rotulo: "Contratos gerados", valor: String(contratos.length), apoio: `${contratos.filter((c) => c.status === "assinada").length} assinados` },
+    { rotulo: "Aceitas (mensal)", valor: formatarMoeda(soma(assinadas)), apoio: `${assinadas.length} aceitas ou assinadas`, tom: "text-ok" },
+    { rotulo: "Taxa de aceite", valor: `${taxaDeAceite}%`, apoio: `${comerciais.filter((p) => p.status === "recusada").length} recusadas · ${contratos.length} contratos` },
     { rotulo: "Ticket médio (mensal)", valor: formatarMoeda(ticket), apoio: `${comerciais.length} propostas no total` },
   ];
 
