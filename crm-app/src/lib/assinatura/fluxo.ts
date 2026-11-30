@@ -9,17 +9,25 @@ import {
 import { emailAviso, emailConcluido, emailConvite, enviarMensagem } from "@/lib/assinatura/email";
 import { gerarPdfFinal } from "@/lib/assinatura/pdfFinal";
 import { escaparHtml } from "@/lib/gmail/corpo";
+import { caixasDeSaida } from "@/lib/gmail/caixa";
 
+/**
+ * Quem aparece como REMETENTE (certificado, resposta, cópia final). Com a
+ * caixa Gmail da empresa conectada, o endereço é o dela (ex.: comercial@) e
+ * não o e-mail de login de quem criou o envelope.
+ */
 export async function remetenteDo(admin: Admin, documento: Documento) {
-  const [{ data: usuario }, { data: tenant }] = await Promise.all([
+  const [{ data: usuario }, { data: tenant }, caixas] = await Promise.all([
     documento.criado_por
       ? admin.from("usuarios").select("nome, email").eq("id", documento.criado_por).maybeSingle()
       : Promise.resolve({ data: null }),
     admin.from("tenants").select("nome").eq("id", documento.tenant_id).maybeSingle(),
+    caixasDeSaida(admin, [documento.tenant_id]).catch(() => null),
   ]);
+  const caixa = caixas?.get(documento.tenant_id);
   return {
     nome: usuario?.nome || tenant?.nome || "Softeum",
-    email: usuario?.email || "",
+    email: caixa?.email || usuario?.email || "",
     empresa: tenant?.nome || "Softeum",
   };
 }

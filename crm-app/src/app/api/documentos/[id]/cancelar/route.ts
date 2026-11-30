@@ -3,6 +3,7 @@ import { documentoDoUsuario, erro } from "@/lib/assinatura/acesso";
 import { infoDaRequisicao, registrarEvento } from "@/lib/assinatura/servidor";
 import { emailAviso, enviarMensagem } from "@/lib/assinatura/email";
 import { escaparHtml } from "@/lib/gmail/corpo";
+import { remetenteDo } from "@/lib/assinatura/fluxo";
 
 /** Anula o envelope: os links param de funcionar e quem já recebeu é avisado. */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -37,12 +38,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     .select("nome, email, status")
     .eq("documento_id", id)
     .neq("status", "aguardando");
+  const remetente = await remetenteDo(admin, documento);
   for (const d of avisar || []) {
     await enviarMensagem(admin, documento.tenant_id, {
       para: d.email,
       assunto: `Cancelado: "${documento.titulo}"`,
       nomeDoRemetente: ctx.usuario.nome,
-      responderPara: ctx.usuario.email,
+      responderPara: remetente.email,
       html: emailAviso({
         nome: d.nome,
         titulo: documento.titulo,

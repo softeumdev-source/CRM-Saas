@@ -39,7 +39,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     documento_id: id,
     usuario_id: ctx.usuario.id,
     tipo: "enviado",
-    descricao: `${ctx.usuario.nome} <${ctx.usuario.email}> enviou o envelope para ${lista.filter(participa).length} pessoa(s)`,
+    descricao: `${ctx.usuario.nome} enviou o envelope para ${lista.filter(participa).length} pessoa(s)`,
     ip,
     user_agent: userAgent,
   });

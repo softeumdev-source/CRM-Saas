@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient, temServiceRole } from "@/lib/supabase/admin";
+import { caixasDeSaida } from "@/lib/gmail/caixa";
 import { DetalheDoDocumento } from "@/components/documentos/DetalheDoDocumento";
 
 export const metadata: Metadata = { title: "Envelope" };
@@ -25,6 +27,10 @@ export default async function Documento({ params }: { params: Promise<{ id: stri
       : Promise.resolve({ data: null }),
   ]);
 
+  const caixa = temServiceRole()
+    ? (await caixasDeSaida(createAdminClient(), [doc.tenant_id]).catch(() => null))?.get(doc.tenant_id)
+    : undefined;
+
   return (
     <DetalheDoDocumento
       documento={doc}
@@ -32,7 +38,7 @@ export default async function Documento({ params }: { params: Promise<{ id: stri
       campos={campos || []}
       eventos={eventos || []}
       meuEmail={eu?.email || ""}
-      remetente={remetente ? `${remetente.nome} <${remetente.email}>` : "—"}
+      remetente={remetente ? `${remetente.nome} <${caixa?.email || remetente.email}>` : "—"}
     />
   );
 }
