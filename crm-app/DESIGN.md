@@ -1,4 +1,20 @@
-# Sistema de design — CRM Softeum
+# Sistema de design — Softeum Sign
+
+> **Revisão Softeum Sign (nov/2026).** O app deixou de ser o CRM e virou uma
+> plataforma de assinatura de PDFs inspirada no DocuSign. Os NOMES dos tokens e
+> as regras abaixo continuam valendo; mudaram os valores (em `globals.css`):
+> superfícies lavanda-claras, tinta `#17112e`, acento violeta `#4c2bd9` e um
+> token novo, **`destaque`** (amarelo `#ffc928`), reservado ao ato de assinar —
+> o botão "Assinar/Concluir", a etiqueta "Próximo" e o campo da vez. A moldura
+> marinho saiu: o app usa cabeçalho branco com abas no topo, e a faixa escura
+> (`noite`) aparece só na home e no topo da tela pública de assinatura.
+> O papel do PDF (`papel`) é sempre branco nos dois temas, e as cores dos
+> campos por destinatário são hex fixos (`CORES_DESTINATARIO` em `lib/types.ts`),
+> porque são desenhadas sobre o documento.
+>
+> O texto abaixo é o histórico do CRM; onde citar telas do CRM, vale a regra,
+> não o exemplo.
+
 
 Direção: **estilo Softeum CRM** — moldura marinho, azul profissional + verde de
 negócio, Plus Jakarta Sans, flat. Tema claro e escuro (botão no menu).
