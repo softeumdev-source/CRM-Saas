@@ -1,11 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Os modelos dos documentos (PDFs, contrato.json, fontes) sao lidos do disco
-  // em tempo de execucao; sem isto a Vercel nao os leva para a funcao.
-  outputFileTracingIncludes: {
-    "/api/documentos/*": ["./documentos/**/*"],
-  },
   turbopack: {
     resolveAlias: {
       canvas: { browser: "" },

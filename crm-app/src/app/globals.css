@@ -1,52 +1,38 @@
 @import "tailwindcss";
 
 /*
- * Sistema de design do CRM. As regras estao escritas em DESIGN.md; aqui ficam
- * os valores.
+ * Sistema de design do Softeum Sign. As regras estão em DESIGN.md; aqui ficam
+ * os valores. Cor é TOKEN, nunca classe de paleta: o tema escuro é só a
+ * redefinição destas variáveis.
  *
- * A ideia central e que a COR SEJA UM TOKEN, nunca uma classe `slate-900` com
- * um `dark:slate-100` do lado. Havia 774 `dark:` escritos a mao em
- * src/components — duas paletas mantidas em paralelo, que ja tinham divergido.
- * Com token, o tema escuro e a redefinicao de um punhado de variaveis num lugar
- * so, e cada `dark:` apagado durante a migracao some sem levar o modo escuro
- * junto.
- *
- * O que NAO virou token, de proposito:
- * - raio: o app usa a escala do Tailwind. A regra e usar so `rounded-lg` (8px),
- *   `rounded-xl` (12px) e `rounded-2xl` (16px) — hoje sao seis raios sem
- *   criterio. Redefinir `--radius-*` mudaria `rounded-lg` em 86 lugares de uma
- *   vez, entao a escala se estreita por revisao, nao por sobrescrita.
- * - espacamento: a escala de 4px do Tailwind ja serve. A regra e nao usar valor
- *   arbitrario (`h-4.5`, `mt-[13px]`).
+ * Direção: inspirada no DocuSign — superfície clara e calma, um violeta
+ * profundo como ação, tinta quase preta levemente arroxeada e o AMARELO
+ * reservado ao momento de assinar (é o "botão da caneta").
  */
 
 :root {
-  /* ESTILO SOFTEUM (herdado do Softeum CRM local): azul profissional como acao,
-     verde de negocio para dinheiro e ganho, neutros da familia slate (frios,
-     levemente azulados) e uma MOLDURA marinho em volta da area de trabalho,
-     que tira o brilho da tela num uso de oito horas.
-
-     Medido antes de subir, nos OITO fundos (fundo, superficie, recuo e os
-     cinco "-fraco"), nos dois temas: todo nivel de tinta e todo acento passa
-     de 4.5:1. Pior par claro: acento sobre risco-fraco, 4.53:1. Pior par
-     escuro: tinta-fraca sobre info-fraco, 5.38:1. O verde #059669 e o
-     vermelho #dc2626 do CRM local reprovavam (3.8:1 e 4.3:1 em tingido) e
-     foram escurecidos aqui — e a parte "melhorada". */
-  --cor-fundo: #f8fafc;
+  --cor-fundo: #f6f5fa;
   --cor-superficie: #ffffff;
-  --cor-recuo: #f1f5f9;
-  --cor-fio: #e2e8f0;
-  --cor-fio-forte: #cbd5e1;
+  --cor-recuo: #f0eef7;
+  --cor-fio: #e4e1ee;
+  --cor-fio-forte: #cdc8dd;
 
-  --cor-tinta: #0f172a;
-  --cor-tinta-suave: #475569;
-  --cor-tinta-fraca: #5b677a;
+  --cor-tinta: #17112e;
+  --cor-tinta-suave: #4a4462;
+  --cor-tinta-fraca: #5f5977;
 
-  --cor-acento: #2563eb;
-  --cor-acento-fraco: #eff4ff;
-  --cor-acento-solido: #2563eb;
-  --cor-acento-solido-hover: #1d4ed8;
+  --cor-acento: #4c2bd9;
+  --cor-acento-fraco: #efebff;
+  --cor-acento-solido: #4c2bd9;
+  --cor-acento-solido-hover: #3d1fbd;
   --cor-acento-tinta: #ffffff;
+
+  /* O amarelo da assinatura: fundo do botão "Assinar" e da etiqueta do campo. */
+  --cor-destaque: #ffc928;
+  --cor-destaque-hover: #f5b800;
+  --cor-destaque-tinta: #1a1300;
+  --cor-destaque-fraco: #fff6d6;
+
   --cor-risco-solido: #c81e1e;
   --cor-risco-solido-hover: #a91818;
   --cor-risco-tinta: #ffffff;
@@ -55,66 +41,46 @@
   --cor-ok-tinta: #ffffff;
   --cor-ok: #047857;
   --cor-ok-fraco: #e7f7f0;
-  --cor-alerta: #a14a07;
+  --cor-alerta: #9a4a06;
   --cor-alerta-fraco: #fef5e7;
   --cor-risco: #c81e1e;
   --cor-risco-fraco: #fdecec;
   --cor-info: #0e6a84;
   --cor-info-fraco: #e6f6fa;
 
-  /* Rampa ordinal do grafico, um matiz so (o azul do acento), clara -> escura. */
-  --grafico-1: #93c5fd;
-  --grafico-2: #60a5fa;
-  --grafico-3: #3b82f6;
-  --grafico-4: #2563eb;
-  --grafico-5: #1d4ed8;
-  --grafico-6: #1e40af;
+  /* A faixa escura do topo da tela de assinatura e do rodapé do app. */
+  --cor-noite: #17112e;
+  --cor-noite-tinta: #d9d4ee;
 
-  /* A moldura: menu lateral e a borda de 8px em volta do painel. Ela e escura
-     nos DOIS temas, entao tem tinta propria (5.8:1 e 9.3:1 sobre #0f1d3a). */
-  --cor-moldura: #0f1d3a;
-  --cor-moldura-tinta: #b6c2d9;
-  --cor-moldura-fraca: #8a99b5;
-  --cor-moldura-realce: rgb(255 255 255 / 0.07);
+  --cor-veu: rgb(14 9 34 / 0.55);
 
-  --cor-veu: rgb(9 15 30 / 0.55);
+  --sombra-cartao: 0 1px 2px rgb(23 17 46 / 0.05);
+  --sombra-flutuante: 0 4px 6px -2px rgb(23 17 46 / 0.07), 0 16px 32px -8px rgb(23 17 46 / 0.16);
 
-  --sombra-cartao: 0 1px 2px rgb(15 23 42 / 0.04);
-  --sombra-flutuante: 0 4px 6px -2px rgb(15 23 42 / 0.06), 0 12px 24px -6px rgb(15 23 42 / 0.12);
-
-  --background: var(--cor-fundo);
-  --foreground: var(--cor-tinta);
   color-scheme: light;
 }
 
-/* O navegador rende `strong`/`b` em 700; a spec para em 590. */
 strong,
 b {
   font-weight: 600;
 }
 
-/* Tema escuro em dois gatilhos: o sistema (quando a pessoa nao escolheu) e o
-   botao do menu, que grava `data-theme` no <html>. Os valores sao os mesmos;
-   o CSS nao deixa um seletor herdar o bloco do outro, entao estao repetidos. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --cor-fundo: #0b1220;
-    --cor-superficie: #111a2c;
-    --cor-recuo: #16223a;
-    --cor-fio: #1f2c45;
-    --cor-fio-forte: #2c3b58;
-
-    --cor-tinta: #e5ebf5;
-    --cor-tinta-suave: #b3bed1;
-    --cor-tinta-fraca: #8f9bb2;
-
-    /* No escuro o azul de TEXTO clareia, mas o botao cheio continua o mesmo
-       azul com tinta branca (5.17:1) — nao precisa inverter como o indigo. */
-    --cor-acento: #6ea8fe;
-    --cor-acento-fraco: #14213d;
-    --cor-acento-solido: #2563eb;
-    --cor-acento-solido-hover: #1d4ed8;
+    --cor-fundo: #0e0b1a;
+    --cor-superficie: #161227;
+    --cor-recuo: #1d1833;
+    --cor-fio: #2a2445;
+    --cor-fio-forte: #3a3359;
+    --cor-tinta: #ece9f7;
+    --cor-tinta-suave: #bdb7d4;
+    --cor-tinta-fraca: #9c96b6;
+    --cor-acento: #a796ff;
+    --cor-acento-fraco: #241c4a;
+    --cor-acento-solido: #6a4cff;
+    --cor-acento-solido-hover: #7b61ff;
     --cor-acento-tinta: #ffffff;
+    --cor-destaque-fraco: #2f2608;
     --cor-risco-solido: #f87171;
     --cor-risco-solido-hover: #fb8c8c;
     --cor-risco-tinta: #2a0a0a;
@@ -129,41 +95,28 @@ b {
     --cor-risco-fraco: #341719;
     --cor-info: #38c8e6;
     --cor-info-fraco: #0b2a33;
-
-    --grafico-1: #bfdbfe;
-    --grafico-2: #93c5fd;
-    --grafico-3: #60a5fa;
-    --grafico-4: #3b82f6;
-    --grafico-5: #2563eb;
-    --grafico-6: #1d4ed8;
-
-    --cor-moldura: #060a13;
-    --cor-moldura-realce: rgb(255 255 255 / 0.06);
-
-    --sombra-cartao: 0 1px 2px rgb(0 0 0 / 0.30);
-    --sombra-flutuante: 0 4px 6px -2px rgb(0 0 0 / 0.35), 0 12px 24px -6px rgb(0 0 0 / 0.45);
-    --cor-veu: rgb(3 6 14 / 0.70);
+    --cor-noite: #07050f;
+    --sombra-cartao: 0 1px 2px rgb(0 0 0 / 0.3);
+    --sombra-flutuante: 0 4px 6px -2px rgb(0 0 0 / 0.35), 0 16px 32px -8px rgb(0 0 0 / 0.5);
+    --cor-veu: rgb(3 2 10 / 0.7);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --cor-fundo: #0b1220;
-  --cor-superficie: #111a2c;
-  --cor-recuo: #16223a;
-  --cor-fio: #1f2c45;
-  --cor-fio-forte: #2c3b58;
-
-  --cor-tinta: #e5ebf5;
-  --cor-tinta-suave: #b3bed1;
-  --cor-tinta-fraca: #8f9bb2;
-
-  /* No escuro o azul de TEXTO clareia, mas o botao cheio continua o mesmo
-     azul com tinta branca (5.17:1) — nao precisa inverter como o indigo. */
-  --cor-acento: #6ea8fe;
-  --cor-acento-fraco: #14213d;
-  --cor-acento-solido: #2563eb;
-  --cor-acento-solido-hover: #1d4ed8;
+  --cor-fundo: #0e0b1a;
+  --cor-superficie: #161227;
+  --cor-recuo: #1d1833;
+  --cor-fio: #2a2445;
+  --cor-fio-forte: #3a3359;
+  --cor-tinta: #ece9f7;
+  --cor-tinta-suave: #bdb7d4;
+  --cor-tinta-fraca: #9c96b6;
+  --cor-acento: #a796ff;
+  --cor-acento-fraco: #241c4a;
+  --cor-acento-solido: #6a4cff;
+  --cor-acento-solido-hover: #7b61ff;
   --cor-acento-tinta: #ffffff;
+  --cor-destaque-fraco: #2f2608;
   --cor-risco-solido: #f87171;
   --cor-risco-solido-hover: #fb8c8c;
   --cor-risco-tinta: #2a0a0a;
@@ -178,20 +131,10 @@ b {
   --cor-risco-fraco: #341719;
   --cor-info: #38c8e6;
   --cor-info-fraco: #0b2a33;
-
-  --grafico-1: #bfdbfe;
-  --grafico-2: #93c5fd;
-  --grafico-3: #60a5fa;
-  --grafico-4: #3b82f6;
-  --grafico-5: #2563eb;
-  --grafico-6: #1d4ed8;
-
-  --cor-moldura: #060a13;
-  --cor-moldura-realce: rgb(255 255 255 / 0.06);
-
-  --sombra-cartao: 0 1px 2px rgb(0 0 0 / 0.30);
-  --sombra-flutuante: 0 4px 6px -2px rgb(0 0 0 / 0.35), 0 12px 24px -6px rgb(0 0 0 / 0.45);
-  --cor-veu: rgb(3 6 14 / 0.70);
+  --cor-noite: #07050f;
+  --sombra-cartao: 0 1px 2px rgb(0 0 0 / 0.3);
+  --sombra-flutuante: 0 4px 6px -2px rgb(0 0 0 / 0.35), 0 16px 32px -8px rgb(0 0 0 / 0.5);
+  --cor-veu: rgb(3 2 10 / 0.7);
   color-scheme: dark;
 }
 
@@ -201,16 +144,18 @@ b {
   --color-recuo: var(--cor-recuo);
   --color-fio: var(--cor-fio);
   --color-fio-forte: var(--cor-fio-forte);
-
   --color-tinta: var(--cor-tinta);
   --color-tinta-suave: var(--cor-tinta-suave);
   --color-tinta-fraca: var(--cor-tinta-fraca);
-
   --color-acento: var(--cor-acento);
   --color-acento-fraco: var(--cor-acento-fraco);
   --color-acento-solido: var(--cor-acento-solido);
   --color-acento-solido-hover: var(--cor-acento-solido-hover);
   --color-acento-tinta: var(--cor-acento-tinta);
+  --color-destaque: var(--cor-destaque);
+  --color-destaque-hover: var(--cor-destaque-hover);
+  --color-destaque-tinta: var(--cor-destaque-tinta);
+  --color-destaque-fraco: var(--cor-destaque-fraco);
   --color-risco-solido: var(--cor-risco-solido);
   --color-risco-solido-hover: var(--cor-risco-solido-hover);
   --color-risco-tinta: var(--cor-risco-tinta);
@@ -225,11 +170,12 @@ b {
   --color-risco-fraco: var(--cor-risco-fraco);
   --color-info: var(--cor-info);
   --color-info-fraco: var(--cor-info-fraco);
+  --color-noite: var(--cor-noite);
+  --color-noite-tinta: var(--cor-noite-tinta);
+  --color-veu: var(--cor-veu);
+  --shadow-cartao: var(--sombra-cartao);
+  --shadow-flutuante: var(--sombra-flutuante);
 
-  /* Cinco tamanhos, piso de 12px — o app tinha corpo de texto a 10 e 11px.
-     Os nomes nao colidem com `text-xs/sm/base` do Tailwind de proposito: as
-     telas migram uma a uma e as duas escalas precisam conviver enquanto isso.
-     A entrelinha aperta conforme o tamanho cresce (craft R9). */
   --text-rotulo: 0.75rem;
   --text-rotulo--line-height: 1.4;
   --text-rotulo--letter-spacing: 0.01em;
@@ -237,69 +183,34 @@ b {
   --text-corpo--line-height: 1.55;
   --text-corpo-lg: 1rem;
   --text-corpo-lg--line-height: 1.5;
-  --text-titulo: 1.25rem;
+  --text-titulo: 1.375rem;
   --text-titulo--line-height: 1.3;
   --text-titulo--letter-spacing: -0.022em;
-  --text-display: 1.75rem;
+  --text-display: 2rem;
   --text-display--line-height: 1.15;
-  --text-display--letter-spacing: -0.022em;
+  --text-display--letter-spacing: -0.025em;
 
-  --color-grafico-1: var(--grafico-1);
-  --color-grafico-2: var(--grafico-2);
-  --color-grafico-3: var(--grafico-3);
-  --color-grafico-4: var(--grafico-4);
-  --color-grafico-5: var(--grafico-5);
-  --color-grafico-6: var(--grafico-6);
-  --color-veu: var(--cor-veu);
-  --color-moldura: var(--cor-moldura);
-  --color-moldura-tinta: var(--cor-moldura-tinta);
-  --color-moldura-fraca: var(--cor-moldura-fraca);
-  --color-moldura-realce: var(--cor-moldura-realce);
-  --shadow-cartao: var(--sombra-cartao);
-  --shadow-flutuante: var(--sombra-flutuante);
+  --container-pagina: 1320px;
+  --container-leitura: 960px;
 
-  /* A largura da pagina. Estava escrita como `max-w-[1700px]` em SEIS
-     arquivos — navbar, os dois boards, lista, admin e o cabecalho do card.
-     Seis lugares para mudar quando a medida mudar, e nenhum deles sabia dos
-     outros. Como `--container-*`, o Tailwind gera `max-w-pagina` sozinho. */
-  --container-pagina: 1700px;
-  /* A largura de LEITURA, deliberadamente menor que a da pagina: telas em que
-     se le e se decide (a quarentena) nao querem 1700px de linha. */
-  --container-leitura: 1100px;
-
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  /* Apontava para --font-geist-sans e --font-geist-mono, que nunca existiram
-     em lugar nenhum do projeto: a Inter era baixada pelo layout.tsx em
-     --font-inter e jamais chegava a ser aplicada. */
-  /* 510 e 590, e nao 500 e 600. Sao os pesos do Linear, e existem DE VERDADE
-     porque a Inter aqui vem do `next/font/google` sem `weight` declarado, ou
-     seja, na versao variavel. 510 da o "levemente destacado" sem o volume do
-     medium; 590 da autoridade sem o peso do bold.
-     Redefinidos aqui, `font-medium` e `font-semibold` mudam no app inteiro sem
-     tocar em um unico componente. */
   --font-weight-medium: 510;
-  --font-weight-semibold: 590;
+  --font-weight-semibold: 600;
 
   --font-sans: var(--font-jakarta), "Segoe UI Variable Text", "Segoe UI",
     -apple-system, system-ui, Roboto, "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-assinatura: var(--font-assinatura-1), cursive;
 }
 
 body {
   background: var(--cor-fundo);
   color: var(--cor-tinta);
-  font-variant-numeric: tabular-nums;
 }
 
-/* Numero em coluna alinha por algarismo. Sem isto, valor de negocio e
-   contagem "dancam" de linha para linha (craft R9). */
 @utility tabular {
   font-variant-numeric: tabular-nums;
 }
 
-/* O anel de foco do app, num lugar so. Havia UMA ocorrencia de `focus-visible`
-   em todo src/components/admin (craft R11). */
 @utility foco {
   &:focus-visible {
     outline: 2px solid var(--cor-acento);
@@ -308,105 +219,18 @@ body {
 }
 
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-thumb {
   background: var(--cor-fio-forte);
   border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
-
-/* ---------------------------------------------------------------------------
-   A BARRA QUE PRECISA SER VISTA
-
-   A barra de 8px acima e o padrao do app: discreta de proposito em lista e
-   modal, onde a rolagem e vertical e obvia.
-
-   No KANBAN ela nao pode ser discreta. O board do SDR tem SETE colunas de
-   320px: num notebook cabem quatro, e as tres ultimas — "Qualificacao",
-   "Perdido" e "Nutricao / Futuro" — comecam fora da tela. Quem nao percebe que
-   da para rolar conclui que as colunas nao existem. Foi o que aconteceu: as
-   colunas estavam la, desenhadas, e passaram por inexistentes.
-
-   Tres coisas mudam, e cada uma resolve uma parte:
-
-   1. ALTURA 14px em vez de 8. Alvo de mouse, nao so indicador.
-   2. TRILHO visivel (`--cor-recuo` com fio em volta). Sem trilho, a barra so
-      existe onde o polegar esta; com trilho, o espaco vazio a direita diz
-      "tem mais board ali" mesmo com o polegar todo a esquerda.
-   3. POLEGAR em `--cor-tinta-fraca` em vez de `--cor-fio-forte`. Esse era o
-      furo real: `--cor-fio-forte` e #d4d4d8, uma cor de BORDA sobre fundo
-      #f4f4f5 — praticamente invisivel. `--cor-tinta-fraca` (#63636d) e cor de
-      TEXTO secundario, e le como elemento, nao como sombra.
-
-   NAO uso `scrollbar-gutter: stable` aqui, e a razao e concreta: este container
-   tem `overflow-x: auto` e `overflow-y: visible`, e o CSS promove o eixo
-   vertical a `auto` quando o outro nao e `visible`. Ou seja, ele e container de
-   rolagem nos DOIS eixos, e a calha estavel reservaria 14px vazios tambem a
-   direita do board — uma faixa morta permanente para uma barra vertical que
-   nunca aparece (as colunas sao `h-full` e rolam por dentro).
-
-   Firefox nao tem `::-webkit-scrollbar` e usa `scrollbar-color`/`width`, entao
-   as duas declaracoes estao aqui — nao sao alternativas, sao navegadores
-   diferentes.
-
-   O `!important` no `height` existe porque a regra generica acima tem a mesma
-   especificidade e vem antes; sem ele, qual das duas vence depende da ordem
-   que o bundler emitir.
-   --------------------------------------------------------------------------- */
-@utility barra-de-rolagem-forte {
-  /* Firefox */
-  scrollbar-width: auto;
-  scrollbar-color: var(--cor-tinta-fraca) var(--cor-recuo);
-
-  &::-webkit-scrollbar {
-    height: 14px !important;
-    width: 14px;
-  }
-  &::-webkit-scrollbar-track {
-    background: var(--cor-recuo);
-    border: 1px solid var(--cor-fio);
-    border-radius: 999px;
-  }
-  &::-webkit-scrollbar-thumb {
-    background: var(--cor-tinta-fraca);
-    border-radius: 999px;
-    /* A borda transparente com `background-clip` afina o polegar dentro do
-       trilho sem encolher a AREA de clique: o alvo continua tendo 14px. */
-    border: 3px solid transparent;
-    background-clip: content-box;
-  }
-  /* `background-color` nomeado, nunca `all`: `transition: all` animaria ate
-     `border` e `background-clip` (craft R12). */
-  &::-webkit-scrollbar-thumb:hover {
-    background: var(--cor-tinta-suave);
-    background-clip: content-box;
-  }
-}
-
-/* A seta da barra de etapas da ficha (estilo Softeum CRM): cada etapa e um
-   chevron que encaixa no seguinte. A primeira nao tem o entalhe da esquerda. */
-@utility seta-de-etapa {
-  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%, 8px 50%);
-  &:first-child {
-    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 50%, calc(100% - 8px) 100%, 0 100%);
-    border-radius: 6px 0 0 6px;
-  }
-}
-
-/* ---------------------------------------------------------------------------
-   MOVIMENTO L2
-
-   Duas entradas e uma barra que reage a rolagem. `IntersectionObserver` + CSS,
-   SEM GSAP e SEM LENIS: zero dependencia nova, e nada que possa travar a
-   rolagem de um board com 25 cards.
-
-   `translateY` e `opacity` so — nunca propriedade de layout, que forcaria
-   reflow a cada quadro (craft R12).
-   --------------------------------------------------------------------------- */
 
 @keyframes surgir {
-  from { opacity: 0; transform: translateY(12px); }
+  from { opacity: 0; transform: translateY(10px); }
   to   { opacity: 1; transform: none; }
 }
 
@@ -415,44 +239,30 @@ body {
   to   { opacity: 1; transform: none; }
 }
 
-/* ANIMA AO MONTAR, e NAO ao entrar na tela. A diferenca importa e eu paguei
-   por ela: a primeira versao deixava o elemento em `opacity: 0` esperando um
-   `IntersectionObserver`, e no render de prova AS COLUNAS DO BOARD SAIRAM
-   VAZIAS — card abaixo da dobra, ou dentro da coluna que rola por dentro,
-   nunca recebia o sinal. Num print, numa impressao ou num leitor que nao roda
-   o observador, o board ficava em branco.
-
-   Conteudo nao pode depender de animacao para existir. `both` segura o estado
-   inicial durante o atraso (no maximo 320ms) e termina visivel, sempre. Sob
-   `prefers-reduced-motion` a regra inteira nao se aplica e o elemento nasce
-   no lugar final. */
 @utility surge {
   @media (prefers-reduced-motion: no-preference) {
-    animation: surgir 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: surgir 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
     animation-delay: var(--atraso, 0ms);
   }
 }
 
-/* A troca de aba nao e navegacao, e revelacao: 160ms e o suficiente para o olho
-   entender que o conteudo trocou sem que a pessoa espere por isso. */
 @utility entra-aba {
   @media (prefers-reduced-motion: no-preference) {
     animation: trocar-de-aba 160ms ease-out both;
   }
 }
 
-/* A barra do topo so ganha peso quando ha conteudo passando por baixo dela.
-   Parada no topo da pagina ela e so um cabecalho; rolando, ela flutua. */
-@utility barra-rolada {
-  transition: box-shadow 150ms ease-out, border-color 150ms ease-out;
-  &[data-rolado="1"] {
-    border-color: var(--cor-fio-forte);
-    box-shadow: var(--sombra-cartao);
-  }
+/* A etiqueta amarela "Assine aqui" que aponta para o campo da vez. */
+@utility seta-direita {
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%);
 }
 
-/* Movimento e fisica, nao enfeite (craft R12). Quem pede menos movimento
-   recebe uma experiencia reduzida, nao uma quebrada. */
+/* Papel do PDF: sempre branco, nos dois temas — é o documento. */
+@utility papel {
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12), 0 8px 24px -12px rgb(0 0 0 / 0.25);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

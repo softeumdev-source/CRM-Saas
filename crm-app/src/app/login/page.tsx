@@ -49,14 +49,31 @@ function LoginForm() {
   };
 
   return (
-    // A mesma moldura marinho do app: quem entra ja reconhece o CRM.
-    <div className="min-h-screen flex items-center justify-center bg-moldura px-4">
+    <div className="min-h-screen grid lg:grid-cols-2">
+      <section className="hidden lg:flex flex-col justify-between bg-noite p-12 text-white">
+        <span className="inline-flex items-center gap-2">
+          {/* eslint-disable-next-line @next/next/no-img-element -- SVG local */}
+          <img src="/logo.svg" alt="" className="h-9 w-9" />
+          <span className="text-corpo-lg font-semibold">Softeum <span className="text-destaque">Sign</span></span>
+        </span>
+        <div>
+          <h2 className="text-display font-semibold max-w-[16ch]">Assinatura eletrônica sem papel e sem espera.</h2>
+          <ul className="mt-6 space-y-2 text-corpo text-noite-tinta">
+            <li>✓ Envie qualquer PDF e marque onde cada pessoa assina</li>
+            <li>✓ Ordem de assinatura, lembretes automáticos e prazos</li>
+            <li>✓ Certificado de conclusão com trilha de auditoria</li>
+            <li>✓ Verificação pública de autenticidade por hash</li>
+          </ul>
+        </div>
+        <p className="text-rotulo text-noite-tinta">MP 2.200-2/2001 · Lei 14.063/2020</p>
+      </section>
+      <div className="flex items-center justify-center bg-fundo px-4 py-10">
       <div className="w-full max-w-md">
         <div className="flex flex-col items-center mb-6">
           {/* eslint-disable-next-line @next/next/no-img-element -- SVG local de 48px */}
           <img src="/logo.svg" alt="" className="h-12 w-12 mb-3" />
-          <h1 className="text-titulo font-semibold text-white tracking-tight">CRM Softeum</h1>
-          <p className="text-rotulo text-moldura-tinta mt-1">Gestão comercial &amp; funil de vendas</p>
+          <h1 className="text-titulo font-semibold text-tinta tracking-tight">Entrar no Softeum Sign</h1>
+          <p className="text-rotulo text-tinta-suave mt-1">Envie e acompanhe documentos para assinatura</p>
         </div>
 
         <div className="surge bg-superficie rounded-2xl border border-fio shadow-cartao p-6">
@@ -145,6 +162,7 @@ function LoginForm() {
             </form>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

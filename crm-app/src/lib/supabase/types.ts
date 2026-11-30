@@ -14,6 +14,282 @@ export type Database = {
   }
   public: {
     Tables: {
+      assin_documentos: {
+        Row: {
+          arquivo_nome: string
+          arquivo_path: string
+          arquivo_tamanho: number | null
+          assinado_path: string | null
+          atualizado_em: string
+          cancelado_em: string | null
+          concluido_em: string | null
+          criado_em: string
+          criado_por: string | null
+          enviado_em: string | null
+          expira_em: string | null
+          hash_final: string | null
+          hash_original: string | null
+          id: string
+          lembrete_dias: number
+          mensagem: string | null
+          motivo_cancelamento: string | null
+          ordem_sequencial: boolean
+          paginas: number | null
+          pasta: string | null
+          status: string
+          tenant_id: string
+          titulo: string
+          ultimo_lembrete_em: string | null
+        }
+        Insert: {
+          arquivo_nome: string
+          arquivo_path: string
+          arquivo_tamanho?: number | null
+          assinado_path?: string | null
+          atualizado_em?: string
+          cancelado_em?: string | null
+          concluido_em?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          enviado_em?: string | null
+          expira_em?: string | null
+          hash_final?: string | null
+          hash_original?: string | null
+          id?: string
+          lembrete_dias?: number
+          mensagem?: string | null
+          motivo_cancelamento?: string | null
+          ordem_sequencial?: boolean
+          paginas?: number | null
+          pasta?: string | null
+          status?: string
+          tenant_id: string
+          titulo: string
+          ultimo_lembrete_em?: string | null
+        }
+        Update: {
+          arquivo_nome?: string
+          arquivo_path?: string
+          arquivo_tamanho?: number | null
+          assinado_path?: string | null
+          atualizado_em?: string
+          cancelado_em?: string | null
+          concluido_em?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          enviado_em?: string | null
+          expira_em?: string | null
+          hash_final?: string | null
+          hash_original?: string | null
+          id?: string
+          lembrete_dias?: number
+          mensagem?: string | null
+          motivo_cancelamento?: string | null
+          ordem_sequencial?: boolean
+          paginas?: number | null
+          pasta?: string | null
+          status?: string
+          tenant_id?: string
+          titulo?: string
+          ultimo_lembrete_em?: string | null
+        }
+        Relationships: [
+        ]
+      }
+      assin_destinatarios: {
+        Row: {
+          assinado_em: string | null
+          assinatura_imagem: string | null
+          assinatura_tipo: string | null
+          codigo_acesso_hash: string | null
+          cor: number
+          criado_em: string
+          documento_id: string
+          email: string
+          enviado_em: string | null
+          id: string
+          ip: string | null
+          motivo_recusa: string | null
+          nome: string
+          ordem: number
+          papel: string
+          recusado_em: string | null
+          rubrica_imagem: string | null
+          status: string
+          token: string
+          user_agent: string | null
+          visualizado_em: string | null
+        }
+        Insert: {
+          assinado_em?: string | null
+          assinatura_imagem?: string | null
+          assinatura_tipo?: string | null
+          codigo_acesso_hash?: string | null
+          cor?: number
+          criado_em?: string
+          documento_id: string
+          email: string
+          enviado_em?: string | null
+          id?: string
+          ip?: string | null
+          motivo_recusa?: string | null
+          nome: string
+          ordem?: number
+          papel?: string
+          recusado_em?: string | null
+          rubrica_imagem?: string | null
+          status?: string
+          token?: string
+          user_agent?: string | null
+          visualizado_em?: string | null
+        }
+        Update: {
+          assinado_em?: string | null
+          assinatura_imagem?: string | null
+          assinatura_tipo?: string | null
+          codigo_acesso_hash?: string | null
+          cor?: number
+          criado_em?: string
+          documento_id?: string
+          email?: string
+          enviado_em?: string | null
+          id?: string
+          ip?: string | null
+          motivo_recusa?: string | null
+          nome?: string
+          ordem?: number
+          papel?: string
+          recusado_em?: string | null
+          rubrica_imagem?: string | null
+          status?: string
+          token?: string
+          user_agent?: string | null
+          visualizado_em?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assin_destinatarios_documento_id_fkey"
+            columns: ["documento_id"]
+            isOneToOne: false
+            referencedRelation: "assin_documentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assin_campos: {
+        Row: {
+          altura: number
+          criado_em: string
+          destinatario_id: string
+          documento_id: string
+          id: string
+          largura: number
+          obrigatorio: boolean
+          pagina: number
+          rotulo: string | null
+          tipo: string
+          valor: string | null
+          x: number
+          y: number
+        }
+        Insert: {
+          altura: number
+          criado_em?: string
+          destinatario_id: string
+          documento_id: string
+          id?: string
+          largura: number
+          obrigatorio?: boolean
+          pagina: number
+          rotulo?: string | null
+          tipo: string
+          valor?: string | null
+          x: number
+          y: number
+        }
+        Update: {
+          altura?: number
+          criado_em?: string
+          destinatario_id?: string
+          documento_id?: string
+          id?: string
+          largura?: number
+          obrigatorio?: boolean
+          pagina?: number
+          rotulo?: string | null
+          tipo?: string
+          valor?: string | null
+          x?: number
+          y?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assin_campos_documento_id_fkey"
+            columns: ["documento_id"]
+            isOneToOne: false
+            referencedRelation: "assin_documentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assin_campos_destinatario_id_fkey"
+            columns: ["destinatario_id"]
+            isOneToOne: false
+            referencedRelation: "assin_destinatarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      assin_eventos: {
+        Row: {
+          criado_em: string
+          descricao: string
+          destinatario_id: string | null
+          documento_id: string
+          id: number
+          ip: string | null
+          tipo: string
+          user_agent: string | null
+          usuario_id: string | null
+        }
+        Insert: {
+          criado_em?: string
+          descricao: string
+          destinatario_id?: string | null
+          documento_id: string
+          id?: number
+          ip?: string | null
+          tipo: string
+          user_agent?: string | null
+          usuario_id?: string | null
+        }
+        Update: {
+          criado_em?: string
+          descricao?: string
+          destinatario_id?: string | null
+          documento_id?: string
+          id?: number
+          ip?: string | null
+          tipo?: string
+          user_agent?: string | null
+          usuario_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "assin_eventos_documento_id_fkey"
+            columns: ["documento_id"]
+            isOneToOne: false
+            referencedRelation: "assin_documentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assin_eventos_destinatario_id_fkey"
+            columns: ["destinatario_id"]
+            isOneToOne: false
+            referencedRelation: "assin_destinatarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       anexos: {
         Row: {
           baixado_em: string | null

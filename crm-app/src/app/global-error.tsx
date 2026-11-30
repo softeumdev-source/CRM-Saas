@@ -49,7 +49,7 @@ export default function ErroGlobal({
   return (
     <html lang="pt-BR" className={`${inter.variable} h-full`}>
       <body className="min-h-full flex flex-col font-sans antialiased bg-fundo text-tinta">
-        <title>Erro — CRM Softeum</title>
+        <title>Erro — Softeum Sign</title>
 
         <div className="flex-1 flex items-center justify-center px-4 py-10">
           <Cartao className="w-full max-w-md">
@@ -58,7 +58,7 @@ export default function ErroGlobal({
             </span>
 
             <h1 className="mt-3 text-titulo font-semibold text-tinta">
-              O CRM não conseguiu abrir
+              O Softeum Sign não conseguiu abrir
             </h1>
             <Apoio className="mt-1">
               A falha foi antes da tela existir, então não dá para dizer em qual

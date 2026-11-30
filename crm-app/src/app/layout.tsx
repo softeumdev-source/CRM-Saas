@@ -1,21 +1,22 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { FONTES_DE_ASSINATURA_CLASSES } from "@/lib/fontes";
 import "./globals.css";
 
-// A fonte do Softeum CRM. Variavel (200–800), entao os pesos 510 e 590 do
-// sistema de design existem de verdade, nao sao arredondados.
 const jakarta = Plus_Jakarta_Sans({
   variable: "--font-jakarta",
   subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
-  title: "CRM Softeum",
-  description: "CRM comercial da Softeum",
+  title: {
+    default: "Softeum Sign",
+    template: "%s · Softeum Sign",
+  },
+  description: "Envie PDFs para assinatura eletrônica e acompanhe cada etapa.",
 };
 
-// Aplica o tema escolhido ANTES da primeira pintura. Sem isto, quem escolheu o
-// escuro veria um clarão branco a cada carregamento até o React hidratar.
+// Aplica o tema escolhido ANTES da primeira pintura (sem clarão branco).
 const SCRIPT_DO_TEMA = `try{var t=localStorage.getItem("tema");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({
@@ -26,8 +27,7 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
-      data-scroll-behavior="smooth"
-      className={`${jakarta.variable} h-full`}
+      className={`${jakarta.variable} ${FONTES_DE_ASSINATURA_CLASSES} h-full`}
       suppressHydrationWarning
     >
       <head>

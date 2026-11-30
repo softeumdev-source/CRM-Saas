@@ -12,9 +12,9 @@ const PUBLIC_PATHS = [
   "/aceitar-convite",
   "/assinar",
   "/api/assinar",
-  "/api/pdf-publico",
+  "/verificar",
+  "/api/verificar",
   "/redefinir-senha",
-  "/api/whatsapp/webhook",
 ];
 
 export async function proxy(request: NextRequest) {

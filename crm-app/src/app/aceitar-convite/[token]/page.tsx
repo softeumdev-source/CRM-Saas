@@ -70,7 +70,7 @@ export default function AceitarConvitePage({
         <div className="flex items-center gap-2 mb-2">
           <UserPlus className="h-5 w-5 text-acento" />
           <h1 className="text-titulo font-semibold text-tinta">
-            Bem-vindo ao CRM Softeum
+            Bem-vindo ao Softeum Sign
           </h1>
         </div>
         <p className="text-rotulo text-tinta-suave mb-4">

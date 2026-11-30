@@ -14,7 +14,7 @@ function voltar(destino: string, erro?: string) {
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const base = process.env.NEXT_PUBLIC_APP_URL || url.origin;
-  const destino = `${base.replace(/\/+$/, "")}/admin?aba=integracoes`;
+  const destino = `${base.replace(/\/+$/, "")}/configuracoes?aba=email`;
 
   const erroGoogle = url.searchParams.get("error");
   if (erroGoogle) return voltar(destino, erroGoogle);
