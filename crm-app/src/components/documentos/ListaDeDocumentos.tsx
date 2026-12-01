@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -63,53 +64,113 @@ async function postar(url: string, metodo = "POST") {
   return d;
 }
 
+/**
+ * O menu "…" de cada envelope. Ele é desenhado no <body> (portal) com posição
+ * fixa: dentro da linha/cartão ele ficava ATRÁS do item seguinte (cada item tem
+ * animação de entrada, que cria sua própria camada) e era cortado no cartão
+ * rosa (que tem overflow escondido por causa do brilho).
+ */
 function MenuDaLinha({ d, aoMudar }: { d: DocumentoResumo; aoMudar: (msg: string) => void }) {
   const router = useRouter();
-  const [aberto, setAberto] = useState(false);
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; right: number } | null>(null);
   const [apagar, setApagar] = useState(false);
+  const botaoRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const podeApagar = d.status !== "enviado" && d.status !== "concluido";
+  const aberto = pos !== null;
+
+  const abrir = () => {
+    const r = botaoRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const right = window.innerWidth - r.right;
+    // Sem espaço embaixo, abre para cima.
+    setPos(r.bottom + 220 > window.innerHeight ? { bottom: window.innerHeight - r.top + 6, right } : { top: r.bottom + 6, right });
+  };
+
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent) => {
+      const alvo = e.target as Node;
+      if (!menuRef.current?.contains(alvo) && !botaoRef.current?.contains(alvo)) setPos(null);
+    };
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setPos(null);
+        botaoRef.current?.focus();
+      }
+    };
+    const fechar = () => setPos(null);
+    document.addEventListener("mousedown", fora);
+    document.addEventListener("keydown", tecla);
+    window.addEventListener("scroll", fechar, true);
+    window.addEventListener("resize", fechar);
+    return () => {
+      document.removeEventListener("mousedown", fora);
+      document.removeEventListener("keydown", tecla);
+      window.removeEventListener("scroll", fechar, true);
+      window.removeEventListener("resize", fechar);
+    };
+  }, [aberto]);
 
   return (
-    <div className="relative" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setAberto(false)}>
+    <div className="relative">
       <button
+        ref={botaoRef}
         type="button"
         aria-label="Mais ações"
         aria-expanded={aberto}
-        onClick={() => setAberto((a) => !a)}
+        aria-haspopup="menu"
+        onClick={() => (aberto ? setPos(null) : abrir())}
         className="foco flex h-8 w-8 items-center justify-center rounded-full text-tinta-suave hover:bg-recuo hover:text-tinta"
       >
         <MoreHorizontal className="h-4 w-4" aria-hidden />
       </button>
-      {aberto && (
-        <div role="menu" className="absolute right-0 top-10 z-20 w-52 rounded-3xl bg-superficie p-1.5 text-tinta shadow-flutuante">
-          <Link role="menuitem" href={`/documentos/${d.id}`} className="foco flex items-center gap-2 rounded-full px-3 py-2 text-corpo hover:bg-recuo">
-            <Eye className="h-4 w-4 text-tinta-suave" aria-hidden /> Ver detalhes
-          </Link>
-          <a role="menuitem" href={`/api/documentos/${d.id}/arquivo?baixar=1${d.status === "concluido" ? "&tipo=assinado" : ""}`} className="foco flex items-center gap-2 rounded-full px-3 py-2 text-corpo hover:bg-recuo">
-            <Download className="h-4 w-4 text-tinta-suave" aria-hidden /> Baixar PDF
-          </a>
-          <button
-            role="menuitem"
-            type="button"
-            className="foco flex w-full items-center gap-2 rounded-full px-3 py-2 text-corpo hover:bg-recuo"
-            onClick={async () => {
-              try {
-                const r = await postar(`/api/documentos/${d.id}/duplicar`);
-                router.push(`/documentos/${r.id}/preparar`);
-              } catch (e) {
-                aoMudar(e instanceof Error ? e.message : "Falha");
-              }
-            }}
+      {aberto &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            className="fixed z-50 w-52 rounded-3xl bg-superficie p-1.5 text-tinta shadow-flutuante ring-1 ring-fio"
+            style={{ top: pos.top, bottom: pos.bottom, right: pos.right }}
           >
-            <Copy className="h-4 w-4 text-tinta-suave" aria-hidden /> Usar novamente
-          </button>
-          {podeApagar && (
-            <button role="menuitem" type="button" onClick={() => setApagar(true)} className="foco flex w-full items-center gap-2 rounded-full px-3 py-2 text-corpo text-risco hover:bg-risco-fraco">
-              <Trash2 className="h-4 w-4" aria-hidden /> Apagar
+            <Link role="menuitem" href={`/documentos/${d.id}`} onClick={() => setPos(null)} className="foco flex items-center gap-2 rounded-full px-3 py-2 text-corpo hover:bg-recuo">
+              <Eye className="h-4 w-4 text-tinta-suave" aria-hidden /> Ver detalhes
+            </Link>
+            <a role="menuitem" href={`/api/documentos/${d.id}/arquivo?baixar=1${d.status === "concluido" ? "&tipo=assinado" : ""}`} onClick={() => setPos(null)} className="foco flex items-center gap-2 rounded-full px-3 py-2 text-corpo hover:bg-recuo">
+              <Download className="h-4 w-4 text-tinta-suave" aria-hidden /> Baixar PDF
+            </a>
+            <button
+              role="menuitem"
+              type="button"
+              className="foco flex w-full items-center gap-2 rounded-full px-3 py-2 text-corpo hover:bg-recuo"
+              onClick={async () => {
+                setPos(null);
+                try {
+                  const r = await postar(`/api/documentos/${d.id}/duplicar`);
+                  router.push(`/documentos/${r.id}/preparar`);
+                } catch (e) {
+                  aoMudar(e instanceof Error ? e.message : "Falha");
+                }
+              }}
+            >
+              <Copy className="h-4 w-4 text-tinta-suave" aria-hidden /> Usar novamente
             </button>
-          )}
-        </div>
-      )}
+            {podeApagar && (
+              <button
+                role="menuitem"
+                type="button"
+                onClick={() => {
+                  setPos(null);
+                  setApagar(true);
+                }}
+                className="foco flex w-full items-center gap-2 rounded-full px-3 py-2 text-corpo text-risco hover:bg-risco-fraco"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden /> Apagar
+              </button>
+            )}
+          </div>,
+          document.body,
+        )}
       <Confirmar
         aberto={apagar}
         aoFechar={() => setApagar(false)}
