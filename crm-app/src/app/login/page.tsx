@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, Suspense } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { traduzirErroDeAcesso } from "@/lib/erros";
-import { Loader2, Lock, Mail } from "lucide-react";
+import { ChevronUp, Loader2, Lock, Mail } from "lucide-react";
 
 function LoginForm() {
   const router = useRouter();
@@ -48,137 +49,157 @@ function LoginForm() {
     router.refresh();
   };
 
+  const campo =
+    "foco h-12 w-full rounded-full bg-recuo pl-11 pr-4 text-corpo text-tinta placeholder:text-tinta-fraca ring-1 ring-transparent transition-[box-shadow] duration-150 ease-out hover:ring-fio-forte";
+
   return (
-    <div className="min-h-screen grid lg:grid-cols-2">
-      <section className="hidden lg:flex flex-col justify-between overflow-hidden bg-noite p-12 text-white">
-        {/* Capa no estilo do Luma: marca grande e fina, texto curto, cartões com brilho. */}
-        <div className="flex items-start justify-between gap-8">
-          <div>
-            <p className="text-corpo-lg font-light text-noite-tinta">Assinatura eletrônica</p>
-            <span className="mt-2 flex items-center gap-4">
-              {/* eslint-disable-next-line @next/next/no-img-element -- PNG local do logo */}
-              <img src="/logo-softeum.png" alt="" className="h-16 w-16" />
-              <span className="text-7xl font-light leading-none tracking-tight">Softeum Sign</span>
-            </span>
-          </div>
-          <div className="max-w-[24ch] pt-2">
-            <p className="text-corpo font-medium">Prova de autenticidade</p>
-            <p className="mt-2 text-rotulo text-noite-tinta">
-              Cada documento sai lacrado, com certificado de conclusão e trilha de auditoria — e qualquer pessoa confere pelo hash.
+    <div className="flex min-h-screen flex-col bg-fundo">
+      {/* ===== Área clara: marca grande + cartão de entrar ===== */}
+      <header className="mx-auto flex h-18 w-full max-w-pagina items-center px-4 sm:px-6">
+        <span className="inline-flex items-center gap-2">
+          {/* eslint-disable-next-line @next/next/no-img-element -- PNG local do logo */}
+          <img src="/logo-softeum.png" alt="" className="h-9 w-9" />
+          <span className="flex flex-col leading-none">
+            <span className="text-corpo-lg font-semibold tracking-tight">Softeum</span>
+            <span className="text-rotulo font-medium text-tinta-suave">Sign</span>
+          </span>
+        </span>
+        <Link href="/verificar" className="foco ml-auto rounded-full bg-superficie px-4.5 py-2 text-rotulo font-medium text-tinta shadow-cartao hover:bg-recuo">
+          Verificar um documento
+        </Link>
+      </header>
+
+      <main className="mx-auto grid w-full max-w-pagina flex-1 items-center gap-10 px-4 pb-12 pt-6 sm:px-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <section className="surge">
+          <p className="text-corpo-lg font-light text-tinta-suave">Assinatura eletrônica</p>
+          <h2 className="mt-2 text-6xl font-light leading-[0.95] tracking-tight sm:text-8xl">
+            Softeum
+            <br />
+            Sign
+          </h2>
+          <p className="mt-6 max-w-[40ch] text-xl font-light leading-snug text-tinta-suave">
+            Envie qualquer PDF, marque onde cada pessoa assina e acompanhe tudo em tempo real.
+          </p>
+        </section>
+
+        <section className="surge w-full max-w-md justify-self-center lg:justify-self-end" style={{ ["--atraso" as string]: "80ms" }}>
+          <div className="rounded-3xl bg-superficie p-8 shadow-flutuante">
+            <h1 className="text-4xl font-light tracking-tight text-tinta">{modoRecuperar ? "Recuperar senha" : "Entrar"}</h1>
+            <p className="mt-1 text-rotulo text-tinta-suave">
+              {modoRecuperar ? "Enviamos um link para você criar uma senha nova." : "Envie e acompanhe documentos para assinatura."}
             </p>
-          </div>
-        </div>
 
-        <p className="max-w-[34ch] text-3xl font-light leading-snug">
-          Envie qualquer PDF, marque onde cada pessoa assina e acompanhe tudo em tempo real.
-        </p>
-
-        <div className="flex items-end justify-between gap-6">
-          <div className="flex gap-3" aria-hidden>
-            <span className="cartao-brilho h-36 w-28 rounded-3xl" />
-            <span className="cartao-brilho forma-2 h-36 w-28 translate-y-4 rounded-3xl" />
-            <span className="cartao-brilho forma-3 h-36 w-28 translate-y-8 rounded-3xl" />
-          </div>
-          <p className="text-rotulo text-noite-tinta">MP 2.200-2/2001 · Lei 14.063/2020</p>
-        </div>
-      </section>
-      <div className="flex items-center justify-center bg-fundo px-4 py-10">
-      <div className="w-full max-w-md">
-        <div className="flex flex-col items-center mb-6">
-          {/* eslint-disable-next-line @next/next/no-img-element -- PNG local do logo, 56px */}
-          <img src="/logo-softeum.png" alt="" className="h-14 w-14 mb-3" />
-          <h1 className="text-4xl font-light text-tinta tracking-tight">Entrar</h1>
-          <p className="text-rotulo text-tinta-suave mt-1">Envie e acompanhe documentos para assinatura</p>
-        </div>
-
-        <div className="surge bg-superficie rounded-3xl shadow-cartao p-7">
-          {recuperado ? (
-            <div className="text-center space-y-3">
-              <p className="text-corpo text-tinta-suave">
-                Enviamos um link de redefinição de senha para <strong>{email}</strong>.
-              </p>
-              <button
-                onClick={() => {
-                  setRecuperado(false);
-                  setModoRecuperar(false);
-                }}
-                className="foco text-rotulo font-semibold text-acento hover:underline"
-              >
-                Voltar ao login
-              </button>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label htmlFor="login-email" className="text-rotulo font-medium text-tinta-suave block mb-1">
-                  E-mail
-                </label>
-                <div className="relative">
-                  <Mail className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-tinta-fraca" />
-                  <input id="login-email"
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="você@softeum.com.br"
-                    className="w-full pl-9 pr-3 py-2.5 text-corpo bg-recuo border border-fio foco rounded-xl text-tinta placeholder:text-tinta-fraca hover:border-fio-forte transition-[border-color] duration-150 ease-out"
-                  />
-                </div>
+            {recuperado ? (
+              <div className="mt-6 space-y-4">
+                <p className="rounded-3xl bg-ok-fraco p-4 text-corpo text-ok">
+                  Enviamos um link de redefinição de senha para <strong>{email}</strong>.
+                </p>
+                <button
+                  onClick={() => {
+                    setRecuperado(false);
+                    setModoRecuperar(false);
+                  }}
+                  className="foco w-full rounded-full bg-acento-solido py-3 text-corpo font-semibold text-acento-tinta hover:bg-acento-solido-hover"
+                >
+                  Voltar ao login
+                </button>
               </div>
-
-              {!modoRecuperar && (
+            ) : (
+              <form onSubmit={handleSubmit} className="mt-6 space-y-4">
                 <div>
-                  <label htmlFor="login-senha" className="text-rotulo font-medium text-tinta-suave block mb-1">
-                    Senha
+                  <label htmlFor="login-email" className="mb-1 block pl-4 text-rotulo font-medium text-tinta-suave">
+                    E-mail
                   </label>
                   <div className="relative">
-                    <Lock className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-tinta-fraca" />
-                    <input id="login-senha"
-                      type="password"
+                    <Mail className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-fraca" />
+                    <input
+                      id="login-email"
+                      type="email"
                       required
-                      value={senha}
-                      onChange={(e) => setSenha(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2.5 text-corpo bg-recuo border border-fio foco rounded-xl text-tinta placeholder:text-tinta-fraca hover:border-fio-forte transition-[border-color] duration-150 ease-out"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="você@softeum.com.br"
+                      className={campo}
                     />
                   </div>
                 </div>
-              )}
 
-              {erro && (
-                <p className="text-rotulo font-medium text-risco bg-risco-fraco rounded-lg px-3 py-2">
-                  {erro}
-                </p>
-              )}
+                {!modoRecuperar && (
+                  <div>
+                    <label htmlFor="login-senha" className="mb-1 block pl-4 text-rotulo font-medium text-tinta-suave">
+                      Senha
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-fraca" />
+                      <input
+                        id="login-senha"
+                        type="password"
+                        required
+                        autoComplete="current-password"
+                        value={senha}
+                        onChange={(e) => setSenha(e.target.value)}
+                        className={campo}
+                      />
+                    </div>
+                  </div>
+                )}
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="foco w-full py-2.5 text-corpo font-semibold text-acento-tinta bg-acento-solido hover:bg-acento-solido-hover rounded-xl transition-colors duration-150 ease-out disabled:opacity-60 flex items-center justify-center gap-2"
-              >
-                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-                {modoRecuperar ? "Enviar link de redefinição" : "Entrar"}
-              </button>
+                {erro && <p className="rounded-full bg-risco-fraco px-4 py-2.5 text-rotulo font-medium text-risco">{erro}</p>}
 
-              {/* Era outro controle de LARGURA TOTAL logo embaixo do "Entrar", no
-                  acento — duas barras da mesma cor, uma sobre a outra, no unico
-                  ponto de decisao da tela. Entrar e a acao; recuperar a senha e
-                  a saida de emergencia, e saida de emergencia nao disputa
-                  atencao com a porta da frente. Vira um link discreto, do
-                  tamanho do proprio texto e centralizado. */}
-              <div className="flex justify-center">
                 <button
-                  type="button"
-                  onClick={() => setModoRecuperar((v) => !v)}
-                  className="foco rounded-lg px-2 py-1 text-rotulo font-medium text-tinta-suave hover:text-tinta hover:underline"
+                  type="submit"
+                  disabled={loading}
+                  className="foco flex w-full items-center justify-center gap-2 rounded-full bg-acento-solido py-3 text-corpo font-semibold text-acento-tinta transition-[background-color,transform] duration-150 ease-out hover:bg-acento-solido-hover active:scale-98 disabled:opacity-60"
                 >
-                  {modoRecuperar ? "Voltar ao login" : "Esqueci minha senha"}
+                  {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {modoRecuperar ? "Enviar link de redefinição" : "Entrar"}
                 </button>
+
+                {/* Recuperar a senha é a saída de emergência: link discreto, não
+                    um segundo botão disputando atenção com o "Entrar". */}
+                <div className="flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setModoRecuperar((v) => !v)}
+                    className="foco rounded-full px-3 py-1 text-rotulo font-medium text-tinta-suave hover:text-tinta hover:underline"
+                  >
+                    {modoRecuperar ? "Voltar ao login" : "Esqueci minha senha"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </section>
+      </main>
+
+      {/* ===== Faixa preta presa embaixo: o que o sistema faz ===== */}
+      <section className="relative rounded-t-3xl bg-noite text-white ring-1 ring-noite-fio">
+        <span className="absolute -top-3 left-1/2 flex h-6 w-14 -translate-x-1/2 items-center justify-center rounded-full bg-noite text-noite-tinta" aria-hidden>
+          <ChevronUp className="h-3.5 w-3.5" />
+        </span>
+        <div className="mx-auto grid w-full max-w-pagina gap-6 px-4 py-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-end">
+          <div>
+            <p className="text-corpo font-medium">Prova de autenticidade</p>
+            <p className="mt-2 max-w-[38ch] text-rotulo text-noite-tinta">
+              Cada documento sai lacrado, com certificado de conclusão e trilha de auditoria — e qualquer pessoa confere pelo hash.
+            </p>
+            <p className="mt-6 text-[11px] text-noite-tinta">MP 2.200-2/2001 · Lei 14.063/2020</p>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            {[
+              { titulo: "Envie", texto: "Qualquer PDF, em minutos", forma: "" },
+              { titulo: "Assine", texto: "No computador ou no celular", forma: "forma-2" },
+              { titulo: "Verifique", texto: "Autenticidade por hash", forma: "forma-3" },
+            ].map((c) => (
+              <div key={c.titulo} className={`cartao-brilho ${c.forma} flex aspect-[4/3] flex-col justify-between rounded-3xl p-4 sm:aspect-[5/4]`}>
+                <span className="text-corpo-lg font-light">{c.titulo}</span>
+                <span className="w-fit rounded-full bg-black/30 px-2.5 py-1 text-[11px] backdrop-blur">{c.texto}</span>
               </div>
-            </form>
-          )}
+            ))}
+          </div>
         </div>
-      </div>
-      </div>
+      </section>
     </div>
   );
 }
