@@ -53,7 +53,12 @@ export function Cabecalho({
 }) {
   const caminho = usePathname();
   const router = useRouter();
-  const [novo, setNovo] = useState(false);
+  // A janela de upload fica aberta só na página em que foi aberta. O cabeçalho
+  // não desmonta ao trocar de página, então guardar um booleano deixava a
+  // janela por cima do editor, parada em "Abrindo o editor…", depois que o
+  // upload terminava e o app já tinha navegado — parecia travado.
+  const [novoEm, setNovoEm] = useState<string | null>(null);
+  const novo = novoEm === caminho;
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -121,7 +126,7 @@ export function Cabecalho({
           </button>
           <button
             type="button"
-            onClick={() => setNovo(true)}
+            onClick={() => setNovoEm(caminho)}
             className="foco inline-flex h-10 items-center gap-1.5 rounded-full bg-acento-solido px-4.5 text-corpo font-semibold text-acento-tinta transition-[background-color] duration-150 ease-out hover:bg-acento-solido-hover"
           >
             <Plus className="h-4 w-4" aria-hidden />
@@ -174,7 +179,7 @@ export function Cabecalho({
           </div>
         </div>
       </div>
-      <ModalNovoDocumento aberto={novo} aoFechar={() => setNovo(false)} />
+      <ModalNovoDocumento aberto={novo} aoFechar={() => setNovoEm(null)} />
     </header>
   );
 }
