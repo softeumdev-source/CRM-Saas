@@ -51,15 +51,39 @@ export function iniciais(nome: string) {
   return ((partes[0]?.[0] || "") + (partes.length > 1 ? partes[partes.length - 1][0] : "")).toUpperCase() || "?";
 }
 
-export function Avatar({ nome, cor, tamanho = "md" }: { nome: string; cor: number; tamanho?: "sm" | "md" }) {
+/**
+ * Círculo com as iniciais. Neutro e por token (legível nos dois temas, como o
+ * resto do app); a cor do destinatário fica só no pontinho, porque é ela que
+ * liga a pessoa aos campos dela no PDF. O anel na cor da superfície separa os
+ * círculos quando eles se sobrepõem numa pilha.
+ */
+export function Avatar({
+  nome,
+  cor,
+  tamanho = "md",
+  ponto = true,
+}: {
+  nome: string;
+  cor: number;
+  tamanho?: "sm" | "md";
+  /** O pontinho na cor do destinatário. Desligue em pilhas, onde ele só polui. */
+  ponto?: boolean;
+}) {
   const c = corDoDestinatario(cor);
+  const sm = tamanho === "sm";
   return (
     <span
-      aria-hidden
-      className={`inline-flex shrink-0 items-center justify-center rounded-full font-semibold ${tamanho === "sm" ? "h-6 w-6 text-[10px]" : "h-9 w-9 text-rotulo"}`}
-      style={{ background: c.fundo, color: c.tinta, boxShadow: `inset 0 0 0 1.5px ${c.borda}` }}
+      title={nome}
+      className={`relative inline-flex shrink-0 items-center justify-center rounded-full bg-recuo font-semibold text-tinta ring-2 ring-superficie ${sm ? "h-6 w-6 text-[10px]" : "h-9 w-9 text-rotulo"}`}
     >
-      {iniciais(nome)}
+      <span aria-hidden>{iniciais(nome)}</span>
+      {ponto && (
+      <span
+        aria-hidden
+        className={`absolute rounded-full ring-2 ring-superficie ${sm ? "-bottom-0.5 -right-0.5 h-2 w-2" : "bottom-0 right-0 h-2.5 w-2.5"}`}
+        style={{ background: c.borda }}
+      />
+      )}
     </span>
   );
 }

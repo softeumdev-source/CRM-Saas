@@ -295,11 +295,20 @@ export function ListaDeDocumentos({
                       <td className="md:px-5 md:py-3.5">
                         <Link href={d.status === "rascunho" ? `/documentos/${d.id}/preparar` : `/documentos/${d.id}`} className="foco block rounded">
                           <span className="block max-w-[46ch] truncate text-corpo font-semibold text-tinta hover:underline">{d.titulo}</span>
-                          <span className="mt-1 flex items-center gap-1">
-                            {d.destinatarios.slice(0, 4).map((x) => (
-                              <Avatar key={x.id} nome={x.nome} cor={x.cor} tamanho="sm" />
-                            ))}
-                            <span className="ml-1 max-w-[40ch] truncate text-rotulo text-tinta-suave">
+                          <span className="mt-1.5 flex items-center gap-2">
+                            {d.destinatarios.length > 0 && (
+                              <span className="flex -space-x-1.5">
+                                {d.destinatarios.slice(0, 4).map((x) => (
+                                  <Avatar key={x.id} nome={x.nome} cor={x.cor} tamanho="sm" ponto={false} />
+                                ))}
+                                {d.destinatarios.length > 4 && (
+                                  <span className="relative inline-flex h-6 w-6 items-center justify-center rounded-full bg-tinta text-[10px] font-semibold text-fundo ring-2 ring-superficie tabular">
+                                    +{d.destinatarios.length - 4}
+                                  </span>
+                                )}
+                              </span>
+                            )}
+                            <span className="max-w-[40ch] truncate text-rotulo text-tinta-suave">
                               {d.destinatarios.length ? `Para: ${d.destinatarios.map((x) => x.nome).join(", ")}` : "Sem destinatários"}
                             </span>
                           </span>
