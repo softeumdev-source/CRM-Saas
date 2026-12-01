@@ -47,7 +47,9 @@ que aplicada no Supabase, sem deploy. Mudança de código só chega com o push e
 
 - Repositório: `softeumdev-source/softeum-sign` (antigo `CRM-Saas`).
 - Produção: `main` → Vercel (projeto `softeum-sign`, antigo `crm-saas`) →
-  <https://crm.softeum.com.br> e <https://assinatura.softeum.com.br>
+  <https://assinatura.softeum.com.br>. `crm.softeum.com.br` NÃO é mais deste
+  app: passou a ser o CRM (Softeum Vendas). `NEXT_PUBLIC_APP_URL` (Vercel) e o
+  `app_url` do Vault apontam para o endereço de assinatura.
 - Cada branch gera preview automático; preview tem proteção SSO da Vercel.
 - Região `gru1`. Os cron jobs vivem no Postgres (`pg_cron`), não na Vercel, e
   chamam o app de volta por `pg_net` usando `app_url` do Vault.
