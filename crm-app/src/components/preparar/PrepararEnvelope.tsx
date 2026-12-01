@@ -520,7 +520,7 @@ export function PrepararEnvelope({
       {passo === 1 && (
         <div className="mx-auto grid max-w-pagina gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_360px]">
           <div className="min-w-0">
-            <h1 className="text-titulo font-semibold">Quem vai receber este documento?</h1>
+            <h1 className="text-4xl font-light leading-tight tracking-tight">Quem vai receber este documento?</h1>
             <p className="mt-1 text-corpo text-tinta-suave">
               Inclua quem assina, quem aprova e quem só recebe a via final.
             </p>
@@ -775,7 +775,7 @@ export function PrepararEnvelope({
       {passo === 3 && (
         <div className="mx-auto grid max-w-leitura gap-6 px-4 py-8 sm:px-6">
           <div>
-            <h1 className="text-titulo font-semibold">Revise e envie</h1>
+            <h1 className="text-4xl font-light leading-tight tracking-tight">Revise e envie</h1>
             <p className="mt-1 text-corpo text-tinta-suave">Confira quem recebe, em que ordem, e a mensagem do e-mail.</p>
           </div>
           <div className="rounded-2xl border border-fio bg-superficie p-6 shadow-cartao">

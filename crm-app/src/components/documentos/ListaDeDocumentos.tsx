@@ -211,67 +211,75 @@ export function ListaDeDocumentos({
   };
 
   return (
-    <div className="mx-auto grid max-w-pagina gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[240px_1fr]">
-      <aside>
-        <h1 className="mb-3 px-3 text-titulo font-semibold">Envelopes</h1>
-        <nav aria-label="Pastas" className="flex gap-1 overflow-x-auto pb-2 lg:flex-col lg:overflow-visible">
-          {PASTAS.map((p) => {
-            const Icone = ICONE_PASTA[p.id];
-            const ativa = pasta === p.id;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => trocarPasta(p.id)}
-                aria-current={ativa ? "true" : undefined}
-                className={[
-                  "foco flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-corpo transition-[background-color,color] duration-150 ease-out",
-                  ativa ? "bg-acento-fraco font-semibold text-acento" : "text-tinta-suave hover:bg-recuo hover:text-tinta",
-                ].join(" ")}
-              >
-                <Icone className="h-4 w-4 shrink-0" aria-hidden />
-                <span className="flex-1 whitespace-nowrap">{p.rotulo}</span>
-                {contagem[p.id] > 0 && (
-                  <span className={`text-rotulo tabular ${p.id === "acao" ? "rounded-full bg-destaque px-1.5 font-semibold text-destaque-tinta" : ""}`}>{contagem[p.id]}</span>
-                )}
-              </button>
-            );
-          })}
-        </nav>
-      </aside>
-
-      <section className="min-w-0">
-        <div className="mb-4 flex flex-wrap items-center gap-3">
-          <h2 className="text-corpo-lg font-semibold">{PASTAS.find((p) => p.id === pasta)?.rotulo}</h2>
-          <div className="relative ml-auto w-full sm:w-80">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-fraca" aria-hidden />
-            <label htmlFor="busca-docs" className="sr-only">Buscar envelopes</label>
-            <input
-              id="busca-docs"
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              placeholder="Buscar por título, pessoa ou e-mail"
-              className="foco w-full rounded-lg border border-fio bg-superficie py-2 pl-9 pr-3 text-corpo placeholder:text-tinta-fraca"
-            />
-          </div>
+    <div className="mx-auto max-w-pagina px-4 pb-12 pt-4 sm:px-6">
+      {/* Cabeçalho no estilo Luma: título grande e fino, busca em pílula à direita. */}
+      <div className="flex flex-wrap items-end gap-4">
+        <div>
+          <p className="text-rotulo text-tinta-suave">{documentos.length} {documentos.length === 1 ? "envelope" : "envelopes"}</p>
+          <h1 className="mt-1 text-5xl font-light leading-none tracking-tight">Envelopes</h1>
         </div>
+        <div className="relative ml-auto w-full sm:w-80">
+          <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-tinta-fraca" aria-hidden />
+          <label htmlFor="busca-docs" className="sr-only">Buscar envelopes</label>
+          <input
+            id="busca-docs"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            placeholder="Buscar por título, pessoa ou e-mail"
+            className="foco h-11 w-full rounded-full bg-superficie pl-10 pr-4 text-corpo shadow-cartao placeholder:text-tinta-fraca"
+          />
+        </div>
+      </div>
 
+      {/* Pastas em pílula, como a navegação do Luma. */}
+      <nav aria-label="Pastas" className="mt-6 flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-superficie p-1 shadow-cartao">
+        {PASTAS.map((p) => {
+          const Icone = ICONE_PASTA[p.id];
+          const ativa = pasta === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => trocarPasta(p.id)}
+              aria-current={ativa ? "true" : undefined}
+              className={[
+                "foco flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-rotulo font-medium transition-[background-color,color] duration-150 ease-out",
+                ativa ? "bg-acento-solido text-acento-tinta" : "text-tinta-suave hover:bg-recuo hover:text-tinta",
+              ].join(" ")}
+            >
+              <Icone className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span className="whitespace-nowrap">{p.rotulo}</span>
+              {contagem[p.id] > 0 && (
+                <span
+                  className={`rounded-full px-1.5 text-[11px] tabular ${
+                    p.id === "acao" ? "bg-destaque font-semibold text-destaque-tinta" : ativa ? "bg-white/15" : "bg-recuo"
+                  }`}
+                >
+                  {contagem[p.id]}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      <section className="mt-4 min-w-0">
         {aviso && (
           <p role="status" className="mb-3 rounded-lg bg-acento-fraco px-3 py-2 text-rotulo font-medium text-acento">
             {aviso}
           </p>
         )}
 
-        <div className="overflow-hidden rounded-2xl border border-fio bg-superficie shadow-cartao">
+        <div className="overflow-hidden rounded-3xl bg-superficie shadow-cartao">
           {visiveis.length === 0 ? (
             <Vazio icone={FileText} titulo={busca ? "Nada encontrado" : "Nenhum envelope nesta pasta"}>
               {busca ? "Tente outro termo de busca." : "Use “Novo envelope” no topo para enviar um PDF."}
             </Vazio>
           ) : (
             <table className="w-full text-left">
-              <thead className="hidden border-b border-fio bg-recuo text-rotulo font-semibold uppercase tracking-wide text-tinta-suave md:table-header-group">
+              <thead className="hidden border-b border-fio text-rotulo font-medium text-tinta-fraca md:table-header-group">
                 <tr>
-                  <th className="px-5 py-3">Assunto</th>
+                  <th className="px-6 py-4">Assunto</th>
                   <th className="px-3 py-3">Situação</th>
                   <th className="px-3 py-3">Última alteração</th>
                   <th className="px-5 py-3 text-right">

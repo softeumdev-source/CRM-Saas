@@ -1,5 +1,33 @@
 # Sistema de design — Softeum Sign
 
+> **Revisão Luma × Softeum (dez/2026) — vale acima de tudo abaixo.** O app
+> segue de perto o portfólio "Luma" (Behance), na organização e no visual:
+>
+> - **Monocromático**: preto `#0b0b0d`, cinza-claro `#f5f5f8` (fundo) e branco
+>   (cartões sem borda, raio 24px, sombra suave). Ação = pílula preta (no tema
+>   escuro, pílula clara). Links e ícones são tinta, não cor.
+> - **A cor da Softeum só aparece como luz**: rosa `#f6a6bf`, lilás `#c2aaec` e
+>   azul `#7ebfec` (tokens `marca-*`) nos `cartao-brilho` da faixa preta, no
+>   `cartao-destaque` (o cartão rosa alto, com o "S" desfocado) e na capa do
+>   login. O rosa sólido (`destaque` `#f49ab8`) é só para o ato de assinar.
+> - **Estrutura da tela inicial** (`components/inicio/Painel.tsx`): área clara
+>   em cima — título grande e fino, a "mesa de assinatura" (a figura do Luma,
+>   que também recebe o PDF), a faixa de dias com pontos, a trilha do dia, quatro
+>   cartões de métrica com mini gráfico e o cartão de destaque; embaixo, a
+>   **faixa preta** presa com uma alça — lista, três cartões com brilho e um
+>   medidor; numa segunda linha, atividade e prazos.
+> - **Tipografia**: Urbanist; títulos de página em 48px peso 300; números
+>   grandes em peso 300.
+> - Abas, pastas, botões e busca em **pílula** (`rounded-full`); a navegação do
+>   topo é uma pílula branca centralizada com a aba ativa preta.
+> - Tema claro/escuro: botão redondo no topo + item no menu da conta; sem
+>   escolha gravada, segue o sistema.
+> - Contraste medido nos nove fundos, nos dois temas: pior texto claro 4,68:1
+>   (`ok` sobre `recuo`), pior escuro 5,38:1 (`tinta-fraca` sobre `ok-fraco`);
+>   `noite-tinta` sobre a faixa preta 7,05:1.
+> - As regras 7 e 8 da §8 (sem gradiente, sem glow) valem fora dos três lugares
+>   de luz acima.
+
 > **Revisão Softeum Sign (nov/2026).** O app deixou de ser o CRM e virou uma
 > plataforma de assinatura de PDFs inspirada no DocuSign. Os NOMES dos tokens e
 > as regras abaixo continuam valendo; mudaram os valores (em `globals.css`):

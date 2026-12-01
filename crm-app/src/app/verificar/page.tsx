@@ -14,7 +14,7 @@ export default function Verificar() {
         </div>
       </header>
       <main className="mx-auto max-w-leitura px-4 py-10 sm:px-6">
-        <h1 className="text-display font-semibold">Verificar um documento</h1>
+        <h1 className="text-5xl font-light leading-none tracking-tight">Verificar um documento</h1>
         <p className="mt-2 max-w-[62ch] text-corpo text-tinta-suave">
           Confira se um PDF foi assinado pelo Softeum Sign e se não foi alterado depois. O arquivo é lido só no seu navegador:
           calculamos a impressão digital (SHA-256) e comparamos com o registro do envelope.

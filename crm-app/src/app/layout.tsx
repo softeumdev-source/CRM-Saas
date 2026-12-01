@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Urbanist } from "next/font/google";
 import { FONTES_DE_ASSINATURA_CLASSES } from "@/lib/fontes";
 import "./globals.css";
 
-const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
+const urbanist = Urbanist({
+  variable: "--font-urbanist",
   subsets: ["latin"],
 });
 
@@ -27,7 +27,7 @@ export default function RootLayout({
   return (
     <html
       lang="pt-BR"
-      className={`${jakarta.variable} ${FONTES_DE_ASSINATURA_CLASSES} h-full`}
+      className={`${urbanist.variable} ${FONTES_DE_ASSINATURA_CLASSES} h-full`}
       suppressHydrationWarning
     >
       <head>

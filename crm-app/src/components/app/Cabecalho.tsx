@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ChevronDown, LogOut, Moon, Plus, Settings, ShieldCheck } from "lucide-react";
+import { ChevronDown, LogOut, Moon, Plus, Settings, ShieldCheck, Sun } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { ModalNovoDocumento } from "@/components/documentos/Upload";
 import { iniciais } from "@/components/documentos/Status";
@@ -18,10 +18,11 @@ const ABAS = [
 export function Logo({ claro = false }: { claro?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2">
-      {/* eslint-disable-next-line @next/next/no-img-element -- SVG local */}
-      <img src="/logo.svg" alt="" className="h-8 w-8" />
-      <span className={`text-corpo-lg font-semibold tracking-tight ${claro ? "text-white" : "text-tinta"}`}>
-        Softeum <span className={claro ? "text-destaque" : "text-acento"}>Sign</span>
+      {/* eslint-disable-next-line @next/next/no-img-element -- PNG local do logo */}
+      <img src="/logo-softeum.png" alt="" className="h-9 w-9" />
+      <span className={`flex flex-col leading-none ${claro ? "text-white" : "text-tinta"}`}>
+        <span className="text-corpo-lg font-semibold tracking-tight">Softeum</span>
+        <span className={`text-rotulo font-medium ${claro ? "text-marca-lilas" : "text-tinta-suave"}`}>Sign</span>
       </span>
     </span>
   );
@@ -77,13 +78,13 @@ export function Cabecalho({
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-fio bg-superficie/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-pagina items-center gap-4 px-4 sm:px-6">
+    <header className="sticky top-0 z-40 bg-fundo/80 backdrop-blur-md">
+      <div className="mx-auto flex h-18 max-w-pagina items-center gap-4 px-4 sm:px-6">
         <Link href="/inicio" className="foco shrink-0 rounded-lg" aria-label="Softeum Sign — início">
           <Logo />
         </Link>
 
-        <nav className="ml-2 hidden h-full items-stretch gap-1 md:flex" aria-label="Principal">
+        <nav className="mx-auto hidden items-center gap-1 rounded-full border border-fio bg-superficie p-1 shadow-cartao md:flex" aria-label="Principal">
           {ABAS.map((a) => {
             const ativa = caminho === a.href || caminho.startsWith(`${a.href}/`);
             return (
@@ -92,8 +93,8 @@ export function Cabecalho({
                 href={a.href}
                 aria-current={ativa ? "page" : undefined}
                 className={[
-                  "foco relative flex items-center px-3 text-corpo font-medium transition-[color] duration-150 ease-out",
-                  ativa ? "text-tinta" : "text-tinta-suave hover:text-tinta",
+                  "foco flex items-center rounded-full px-4 py-1.5 text-rotulo font-medium transition-[background-color,color] duration-150 ease-out",
+                  ativa ? "bg-acento-solido text-acento-tinta" : "text-tinta-suave hover:bg-recuo hover:text-tinta",
                 ].join(" ")}
               >
                 {a.rotulo}
@@ -102,17 +103,26 @@ export function Cabecalho({
                     {pendentes}
                   </span>
                 )}
-                {ativa && <span className="absolute inset-x-3 bottom-0 h-0.75 rounded-t-full bg-acento" aria-hidden />}
               </Link>
             );
           })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 md:ml-0">
+          <button
+            type="button"
+            onClick={alternarTema}
+            title="Alternar tema claro/escuro"
+            className="foco flex h-10 w-10 items-center justify-center rounded-full border border-fio bg-superficie text-tinta shadow-cartao transition-[border-color] duration-150 ease-out hover:border-fio-forte"
+          >
+            <Moon className="tema-lua h-4.5 w-4.5" aria-hidden />
+            <Sun className="tema-sol h-4.5 w-4.5" aria-hidden />
+            <span className="sr-only">Alternar tema claro/escuro</span>
+          </button>
           <button
             type="button"
             onClick={() => setNovo(true)}
-            className="foco inline-flex items-center gap-1.5 rounded-lg bg-acento-solido px-3.5 py-2 text-corpo font-semibold text-acento-tinta transition-[background-color] duration-150 ease-out hover:bg-acento-solido-hover"
+            className="foco inline-flex h-10 items-center gap-1.5 rounded-full bg-acento-solido px-4.5 text-corpo font-semibold text-acento-tinta transition-[background-color] duration-150 ease-out hover:bg-acento-solido-hover"
           >
             <Plus className="h-4 w-4" aria-hidden />
             <span className="hidden sm:inline">Novo envelope</span>
@@ -125,16 +135,16 @@ export function Cabecalho({
               onClick={() => setMenu((m) => !m)}
               aria-expanded={menu}
               aria-haspopup="menu"
-              className="foco flex items-center gap-1.5 rounded-full p-0.5 pr-1.5 hover:bg-recuo"
+              className="foco flex items-center gap-1.5 rounded-full border border-fio bg-superficie p-0.5 pr-2 shadow-cartao hover:border-fio-forte"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-noite text-rotulo font-semibold text-white">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-tinta text-rotulo font-semibold text-fundo">
                 {iniciais(nome)}
               </span>
               <ChevronDown className="h-4 w-4 text-tinta-suave" aria-hidden />
               <span className="sr-only">Menu da conta</span>
             </button>
             {menu && (
-              <div role="menu" className="absolute right-0 top-11 w-64 overflow-hidden rounded-xl border border-fio bg-superficie shadow-flutuante">
+              <div role="menu" className="absolute right-0 top-12 w-64 overflow-hidden rounded-2xl border border-fio bg-superficie shadow-flutuante">
                 <div className="border-b border-fio px-4 py-3">
                   <p className="truncate text-corpo font-semibold text-tinta">{nome}</p>
                   <p className="truncate text-rotulo text-tinta-suave">{email}</p>

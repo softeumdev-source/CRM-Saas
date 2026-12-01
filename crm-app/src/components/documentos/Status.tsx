@@ -69,8 +69,8 @@ export function Progresso({ feitos, total }: { feitos: number; total: number }) 
   const pct = total ? Math.round((feitos / total) * 100) : 0;
   return (
     <div className="min-w-28">
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-recuo" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <div className={`h-full rounded-full ${feitos === total && total > 0 ? "bg-ok" : "bg-acento"}`} style={{ width: `${pct}%` }} />
+      <div className="h-1 w-full overflow-hidden rounded-full bg-fio" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-full rounded-full bg-tinta" style={{ width: `${pct}%` }} />
       </div>
       <p className="mt-1 text-rotulo text-tinta-suave tabular">
         {feitos} de {total} concluíram
