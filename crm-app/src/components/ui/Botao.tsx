@@ -58,12 +58,12 @@ const VARIANTE: Record<Variante, string> = {
  * mesma, que e o que um CRM cheio de lista precisa.
  */
 const TAMANHO: Record<Tamanho, string> = {
-  sm: "text-rotulo gap-1.5 rounded-lg px-2.5 py-1.5 pointer-coarse:min-h-11",
-  md: "text-rotulo gap-2 rounded-xl px-4 py-2.5 pointer-coarse:min-h-11",
+  sm: "text-rotulo gap-1.5 rounded-full px-3 py-1.5 pointer-coarse:min-h-11",
+  md: "text-rotulo gap-2 rounded-full px-4.5 py-2.5 pointer-coarse:min-h-11",
   // `lg` existe porque o botao primario de largura total estava redesenhado a
   // mao em quatro geometrias diferentes (gerar proposta, salvar contato,
   // inscrever na cadencia, convidar vendedor).
-  lg: "text-corpo gap-2 rounded-xl px-5 py-3 pointer-coarse:min-h-11",
+  lg: "text-corpo gap-2 rounded-full px-6 py-3 pointer-coarse:min-h-11",
 };
 
 export interface BotaoProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {

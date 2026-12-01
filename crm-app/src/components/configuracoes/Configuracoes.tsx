@@ -60,9 +60,9 @@ export function Configuracoes(p: Props) {
   };
 
   return (
-    <div className="mx-auto grid max-w-pagina gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[240px_1fr]">
+    <div className="mx-auto grid max-w-pagina gap-6 px-4 pb-12 pt-4 sm:px-6 lg:grid-cols-[240px_1fr]">
       <aside>
-        <h1 className="mb-3 px-3 text-titulo font-semibold">Configurações</h1>
+        <h1 className="mb-5 px-3 text-4xl font-light leading-none tracking-tight">Configurações</h1>
         <nav className="flex gap-1 overflow-x-auto lg:flex-col" aria-label="Seções">
           {ABAS.map((a) => (
             <button
@@ -70,7 +70,7 @@ export function Configuracoes(p: Props) {
               type="button"
               onClick={() => { setAba(a.id); setAviso(null); }}
               aria-current={aba === a.id ? "true" : undefined}
-              className={`foco flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-left text-corpo ${aba === a.id ? "bg-acento-fraco font-semibold text-acento" : "text-tinta-suave hover:bg-recuo hover:text-tinta"}`}
+              className={`foco flex shrink-0 items-center gap-2.5 rounded-full px-4 py-2 text-left text-corpo ${aba === a.id ? "bg-acento-solido font-medium text-acento-tinta" : "text-tinta-suave hover:bg-superficie hover:text-tinta"}`}
             >
               <a.icone className="h-4 w-4" aria-hidden /> {a.rotulo}
             </button>
@@ -82,7 +82,7 @@ export function Configuracoes(p: Props) {
         {aviso && <Alerta tom={aviso.tom} className="mb-4" urgente={aviso.tom === "risco"}>{aviso.texto}</Alerta>}
 
         {aba === "perfil" && (
-          <div className="entra-aba rounded-2xl border border-fio bg-superficie p-6 shadow-cartao">
+          <div className="entra-aba rounded-3xl bg-superficie p-7 shadow-cartao">
             <h2 className="text-corpo-lg font-semibold">Meu perfil</h2>
             <p className="mt-1 text-corpo text-tinta-suave">Seu nome aparece nos e-mails como remetente (“{nome || "Você"} via Softeum Sign”).</p>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -94,7 +94,7 @@ export function Configuracoes(p: Props) {
         )}
 
         {aba === "empresa" && (
-          <div className="entra-aba rounded-2xl border border-fio bg-superficie p-6 shadow-cartao">
+          <div className="entra-aba rounded-3xl bg-superficie p-7 shadow-cartao">
             <h2 className="text-corpo-lg font-semibold">Empresa</h2>
             <p className="mt-1 text-corpo text-tinta-suave">O nome da empresa aparece para quem assina e no certificado de conclusão.</p>
             <Campo rotulo="Nome da empresa" className="mt-5 max-w-md">
@@ -144,7 +144,7 @@ export function Configuracoes(p: Props) {
               </ul>
             </div>
             {p.eu.admin && (
-              <div className="rounded-2xl border border-fio bg-superficie p-6 shadow-cartao">
+              <div className="rounded-3xl bg-superficie p-7 shadow-cartao">
                 <h2 className="text-corpo-lg font-semibold">Convidar pessoa</h2>
                 <div className="mt-4 grid gap-4 sm:grid-cols-[1fr_1fr_180px]">
                   <Campo rotulo="Nome">{(x) => <Entrada {...x} value={convite.nome} onChange={(e) => setConvite({ ...convite, nome: e.target.value })} />}</Campo>
@@ -171,7 +171,7 @@ export function Configuracoes(p: Props) {
         )}
 
         {aba === "email" && (
-          <div className="entra-aba rounded-2xl border border-fio bg-superficie p-6 shadow-cartao">
+          <div className="entra-aba rounded-3xl bg-superficie p-7 shadow-cartao">
             <h2 className="text-corpo-lg font-semibold">Envio de e-mails</h2>
             <p className="mt-1 text-corpo text-tinta-suave">
               Convites de assinatura, lembretes e a via final saem pela caixa Gmail conectada da empresa. Sem ela, saem pelo serviço de e-mail do sistema.

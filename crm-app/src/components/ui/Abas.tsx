@@ -70,7 +70,7 @@ export function Abas<C extends string>({
       className={[
         variante === "sublinhado"
           ? "flex items-center gap-1 max-w-full overflow-x-auto"
-          : "flex items-center gap-1 p-1 rounded-xl bg-recuo w-fit max-w-full overflow-x-auto",
+          : "flex items-center gap-1 p-1 rounded-full border border-fio bg-superficie shadow-cartao w-fit max-w-full overflow-x-auto",
         className,
       ].join(" ")}
     >
@@ -100,10 +100,10 @@ export function Abas<C extends string>({
                       : "border-transparent text-tinta-suave hover:text-tinta",
                   ].join(" ")
                 : [
-                    "foco inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5",
+                    "foco inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5",
                     "text-rotulo transition-[background-color,color] duration-150 ease-out",
                     ativa
-                      ? "bg-superficie text-tinta font-semibold shadow-cartao"
+                      ? "bg-acento-solido text-acento-tinta font-semibold"
                       : "text-tinta-suave font-medium hover:text-tinta",
                   ].join(" ")
             }
@@ -116,7 +116,7 @@ export function Abas<C extends string>({
                   {a.contagem}
                 </span>
               ) : (
-                <span className="text-tinta-fraca tabular">{a.contagem}</span>
+                <span className={ativa ? "opacity-70 tabular" : "text-tinta-fraca tabular"}>{a.contagem}</span>
               )
             ) : null}
             {a.alerta ? (

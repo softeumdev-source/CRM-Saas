@@ -131,7 +131,7 @@ export function DetalheDoDocumento({
       <header className="mt-3 flex flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-titulo font-semibold">{d.titulo}</h1>
+            <h1 className="text-4xl font-light leading-tight tracking-tight">{d.titulo}</h1>
             <SeloDoDocumento status={d.status} />
           </div>
           <p className="mt-1 text-rotulo text-tinta-suave">
@@ -141,7 +141,7 @@ export function DetalheDoDocumento({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {minha && (
-            <Link href={`/assinar/${minha.token}`} className="foco inline-flex items-center gap-2 rounded-xl bg-destaque px-4 py-2.5 text-rotulo font-semibold text-destaque-tinta hover:bg-destaque-hover">
+            <Link href={`/assinar/${minha.token}`} className="foco inline-flex items-center gap-2 rounded-full bg-destaque px-4 py-2.5 text-rotulo font-semibold text-destaque-tinta hover:bg-destaque-hover">
               <PenLine className="h-4 w-4" aria-hidden /> Assinar agora
             </Link>
           )}

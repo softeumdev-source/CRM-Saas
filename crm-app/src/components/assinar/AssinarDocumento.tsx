@@ -39,7 +39,7 @@ function Tela({ icone: Icone, tom = "acento", titulo, children }: { icone: React
       <span className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full ${cor}`}>
         <Icone className="h-7 w-7" aria-hidden />
       </span>
-      <h1 className="mt-4 text-titulo font-semibold">{titulo}</h1>
+      <h1 className="mt-4 text-3xl font-light tracking-tight">{titulo}</h1>
       <div className="mt-2 text-corpo text-tinta-suave">{children}</div>
     </div>
   );
@@ -166,7 +166,7 @@ export function AssinarDocumento({ token }: { token: string }) {
   /* ----------------------------------------------------------------------- */
 
   const cabecalho = (acoes?: React.ReactNode) => (
-    <header className="sticky top-0 z-40 bg-noite text-white">
+    <header className="brilho-suave sticky top-0 z-40 bg-noite text-white">
       <div className="mx-auto flex h-16 max-w-pagina items-center gap-4 px-4 sm:px-6">
         <Logo claro />
         {dados && !dados.precisaCodigo && (
@@ -211,7 +211,7 @@ export function AssinarDocumento({ token }: { token: string }) {
           }}
         >
           <span className="flex h-12 w-12 items-center justify-center rounded-full bg-acento-fraco text-acento"><KeyRound className="h-6 w-6" aria-hidden /></span>
-          <h1 className="mt-4 text-titulo font-semibold">Digite o código de acesso</h1>
+          <h1 className="mt-4 text-3xl font-light tracking-tight">Digite o código de acesso</h1>
           <p className="mt-1 text-corpo text-tinta-suave">
             {documento.remetente} ({documento.empresa}) protegeu este documento com um código. Ele foi combinado com você fora deste e-mail.
           </p>
@@ -406,7 +406,7 @@ export function AssinarDocumento({ token }: { token: string }) {
             type="button"
             onClick={concluir}
             disabled={!pronto || enviando}
-            className="foco hidden items-center gap-2 rounded-lg bg-destaque px-5 py-2.5 text-corpo font-semibold text-destaque-tinta transition-[background-color,opacity] lg:inline-flex duration-150 ease-out hover:bg-destaque-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="foco hidden items-center gap-2 rounded-full bg-destaque px-5 py-2.5 text-corpo font-semibold text-destaque-tinta transition-[background-color,opacity] lg:inline-flex duration-150 ease-out hover:bg-destaque-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {enviando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden />}
             {eu.papel === "aprovar" ? "Aprovar" : "Concluir"}
@@ -484,7 +484,7 @@ export function AssinarDocumento({ token }: { token: string }) {
 
       <div className="mx-auto mt-6 grid max-w-pagina gap-6 px-4 sm:px-6 lg:grid-cols-[1fr_300px]">
         <div className="relative min-w-0 rounded-2xl bg-recuo p-3 sm:p-6">
-          {/* A etiqueta amarela "Próximo" que guia campo a campo. */}
+          {/* A etiqueta rosa "Próximo" que guia campo a campo. */}
           {consentiu && pendentes.length > 0 && (
             <button
               type="button"
@@ -519,7 +519,7 @@ export function AssinarDocumento({ token }: { token: string }) {
                   type="button"
                   disabled={!consentiu}
                   onClick={() => (adotada ? setFolhaAssinada(true) : setAdotarPara("folha"))}
-                  className="foco mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-destaque px-4 py-3 text-corpo font-semibold text-destaque-tinta hover:bg-destaque-hover disabled:cursor-not-allowed disabled:opacity-50"
+                  className="foco mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-destaque px-4 py-3 text-corpo font-semibold text-destaque-tinta hover:bg-destaque-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <PenLine className="h-4 w-4" aria-hidden /> Assinar
                 </button>
@@ -560,11 +560,11 @@ export function AssinarDocumento({ token }: { token: string }) {
       {/* Barra fixa no celular */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-fio bg-superficie p-3 lg:hidden">
         {consentiu && pendentes.length > 0 ? (
-          <button type="button" onClick={irParaProximo} className="foco w-full rounded-xl bg-destaque py-3 text-corpo font-semibold text-destaque-tinta">
+          <button type="button" onClick={irParaProximo} className="foco w-full rounded-full bg-destaque py-3 text-corpo font-semibold text-destaque-tinta">
             Próximo campo ({pendentes.length})
           </button>
         ) : (
-          <button type="button" onClick={concluir} disabled={!pronto || enviando} className="foco w-full rounded-xl bg-destaque py-3 text-corpo font-semibold text-destaque-tinta disabled:opacity-50">
+          <button type="button" onClick={concluir} disabled={!pronto || enviando} className="foco w-full rounded-full bg-destaque py-3 text-corpo font-semibold text-destaque-tinta disabled:opacity-50">
             {eu.papel === "aprovar" ? "Aprovar" : "Concluir"}
           </button>
         )}

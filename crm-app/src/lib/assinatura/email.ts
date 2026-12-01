@@ -10,42 +10,72 @@ import { enviarDoTenant } from "@/lib/gmail/enviarDoTenant";
  * escuro dos clientes de e-mail não inverter o texto.
  */
 
-const VIOLETA = "#4c2bd9";
-const NOITE = "#17112e";
-const AMARELO = "#ffc928";
+// Visual Luma × Softeum: neutro, faixa escura no topo, títulos finos, botão em
+// pílula. A única cor forte é o rosa do "assinar"; o resto é tinta e cinza.
+const TINTA = "#16141f";
+const SUAVE = "#4b4859";
+const FRACA = "#5c586b";
+const FIO = "#e3e1ec";
+const RECUO = "#f4f3f8";
+const FUNDO = "#efeef4";
+const ROSA = "#f49ab8";
+const ROSA_TINTA = "#3b0e22";
+const LILAS = "#c2aaec";
+const FONTE = "'Urbanist','Segoe UI',-apple-system,Roboto,Helvetica,Arial,sans-serif";
+
+/** Endereço público do app, para o logo do cabeçalho (e-mail não lê caminho relativo). */
+function urlDoApp(): string {
+  return (process.env.NEXT_PUBLIC_APP_URL || "").replace(/\/+$/, "");
+}
 
 function moldura(conteudo: string, rodape?: string): string {
+  const base = urlDoApp();
+  const logo = base
+    ? `<img src="${base}/logo-softeum.png" width="30" height="30" alt="" style="display:inline-block; vertical-align:middle; border:0; margin-right:10px;" />`
+    : "";
   return `
-<div style="background:#f6f5fa; padding:32px 12px; font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:580px; margin:0 auto; background:#ffffff; border-radius:14px; overflow:hidden; border:1px solid #e4e1ee;">
-    <tr><td style="background:${NOITE}; padding:18px 28px;">
-      <span style="color:#ffffff; font-size:17px; font-weight:700; letter-spacing:-0.01em;">Softeum <span style="color:${AMARELO};">Sign</span></span>
+<div style="background:${FUNDO}; padding:36px 12px; font-family:${FONTE};">
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width:580px; margin:0 auto; background:#ffffff; border-radius:24px; overflow:hidden; border:1px solid ${FIO};">
+    <tr><td style="background:${TINTA}; padding:22px 32px;">
+      ${logo}<span style="vertical-align:middle; color:#ffffff; font-size:17px; font-weight:600; letter-spacing:-0.01em;">Softeum <span style="color:${LILAS}; font-weight:400;">Sign</span></span>
     </td></tr>
-    <tr><td style="padding:32px 28px 28px; color:#17112e; font-size:14px; line-height:1.6;">
+    <tr><td style="height:3px; line-height:3px; font-size:0; background:${LILAS}; background-image:linear-gradient(90deg,#f6a6bf,#c2aaec,#7ebfec);">&nbsp;</td></tr>
+    <tr><td style="padding:36px 32px 32px; color:${TINTA}; font-size:15px; line-height:1.6;">
       ${conteudo}
     </td></tr>
   </table>
-  <p style="max-width:580px; margin:16px auto 0; text-align:center; color:#6b6585; font-size:11px; line-height:1.5;">
+  <p style="max-width:580px; margin:18px auto 0; text-align:center; color:${FRACA}; font-size:11px; line-height:1.6;">
     ${rodape ?? "Não compartilhe este e-mail: o link é pessoal e dá acesso ao documento."}<br/>
     Assinatura eletrônica nos termos da MP nº 2.200-2/2001 e da Lei nº 14.063/2020.
   </p>
 </div>`;
 }
 
+/** Título grande e fino, como os números do app. */
+function titulo(texto: string): string {
+  return `<p style="margin:0 0 10px; font-size:28px; line-height:1.15; font-weight:300; letter-spacing:-0.02em; color:${TINTA};">${texto}</p>`;
+}
+
 function botao(href: string, texto: string, cor: "amarelo" | "violeta" = "amarelo"): string {
-  const fundo = cor === "amarelo" ? AMARELO : VIOLETA;
-  const tinta = cor === "amarelo" ? "#1a1300" : "#ffffff";
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0;"><tr><td style="background:${fundo}; border-radius:8px;">
-    <a href="${href}" style="display:inline-block; padding:13px 28px; color:${tinta}; font-weight:700; font-size:14px; text-decoration:none;">${escaparHtml(texto)}</a>
+  // "amarelo" ficou como nome do papel (o botão de assinar); a cor agora é o rosa da Softeum.
+  const fundo = cor === "amarelo" ? ROSA : TINTA;
+  const tinta = cor === "amarelo" ? ROSA_TINTA : "#ffffff";
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0 24px;"><tr><td style="background:${fundo}; border-radius:999px;">
+    <a href="${href}" style="display:inline-block; padding:14px 30px; color:${tinta}; font-weight:600; font-size:15px; text-decoration:none; border-radius:999px;">${escaparHtml(texto)}</a>
   </td></tr></table>`;
 }
 
 function cartaoDoDocumento(titulo: string, linha?: string): string {
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#f0eef7; border-radius:10px; margin:8px 0 4px;"><tr><td style="padding:14px 16px;">
-    <div style="font-size:11px; color:#5f5977; text-transform:uppercase; letter-spacing:0.06em; font-weight:600;">Documento</div>
-    <div style="font-size:15px; font-weight:700; color:#17112e; margin-top:2px;">${escaparHtml(titulo)}</div>
-    ${linha ? `<div style="font-size:12px; color:#4a4462; margin-top:4px;">${linha}</div>` : ""}
-  </td></tr></table>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="background:${RECUO}; border:1px solid ${FIO}; border-radius:16px; margin:12px 0 4px;"><tr>
+    <td width="44" style="padding:16px 0 16px 18px; vertical-align:top;">
+      <div style="width:36px; height:36px; line-height:36px; border-radius:999px; background:#ffffff; border:1px solid ${FIO}; text-align:center; font-size:16px; color:${SUAVE};">&#128196;</div>
+    </td>
+    <td style="padding:16px 18px 16px 12px;">
+      <div style="font-size:11px; color:${FRACA}; text-transform:uppercase; letter-spacing:0.08em; font-weight:600;">Documento</div>
+      <div style="font-size:16px; font-weight:600; color:${TINTA}; margin-top:2px;">${escaparHtml(titulo)}</div>
+      ${linha ? `<div style="font-size:13px; color:${SUAVE}; margin-top:4px;">${linha}</div>` : ""}
+    </td>
+  </tr></table>`;
 }
 
 export function emailConvite(p: {
@@ -65,12 +95,12 @@ export function emailConvite(p: {
     ? `Disponível para ${verbo} até ${new Date(p.expiraEm).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}.`
     : "";
   const html = moldura(`
-    <p style="margin:0 0 6px; font-size:20px; font-weight:700; letter-spacing:-0.01em;">${p.lembrete ? "Ainda falta você" : "Você tem um documento para " + verbo}</p>
-    <p style="margin:0 0 16px; color:#4a4462;">Olá, ${escaparHtml(p.nome)}. <strong>${escaparHtml(p.remetente)}</strong> (${escaparHtml(p.empresa)}) enviou um documento para você ${verbo}.</p>
+    ${titulo(p.lembrete ? "Ainda falta você" : "Você tem um documento para " + verbo)}
+    <p style="margin:0 0 18px; color:${SUAVE};">Olá, ${escaparHtml(p.nome)}. <strong>${escaparHtml(p.remetente)}</strong> (${escaparHtml(p.empresa)}) enviou um documento para você ${verbo}.</p>
     ${cartaoDoDocumento(p.titulo, prazo)}
-    ${p.mensagem ? `<div style="border-left:3px solid ${VIOLETA}; padding:4px 0 4px 12px; margin:18px 0 0; color:#17112e; white-space:pre-line;">${escaparHtml(p.mensagem)}</div>` : ""}
+    ${p.mensagem ? `<div style="border-left:2px solid ${LILAS}; padding:4px 0 4px 14px; margin:20px 0 0; color:${TINTA}; white-space:pre-line;">${escaparHtml(p.mensagem)}</div>` : ""}
     ${botao(p.link, p.papel === "copia" ? "Ver documento" : "Revisar documento")}
-    <p style="margin:0; font-size:12px; color:#5f5977;">Se o botão não funcionar, copie este endereço no navegador:<br/><span style="color:${VIOLETA}; word-break:break-all;">${p.link}</span></p>
+    <p style="margin:0; font-size:12px; color:${FRACA};">Se o botão não funcionar, copie este endereço no navegador:<br/><span style="color:${SUAVE}; word-break:break-all;">${p.link}</span></p>
   `);
   return { assunto, html };
 }
@@ -79,8 +109,8 @@ export function emailConcluido(p: { nome: string; titulo: string; link?: string 
   return {
     assunto: `Concluído: "${p.titulo}" foi assinado por todos`,
     html: moldura(`
-      <p style="margin:0 0 6px; font-size:20px; font-weight:700;">Documento concluído ✓</p>
-      <p style="margin:0 0 16px; color:#4a4462;">Olá, ${escaparHtml(p.nome)}. Todas as partes assinaram. O PDF assinado, com o certificado de conclusão, segue anexo.</p>
+      ${titulo("Documento concluído")}
+      <p style="margin:0 0 18px; color:${SUAVE};">Olá, ${escaparHtml(p.nome)}. Todas as partes assinaram. O PDF assinado, com o certificado de conclusão, segue anexo.</p>
       ${cartaoDoDocumento(p.titulo)}
       ${p.link ? botao(p.link, "Baixar documento assinado", "violeta") : ""}
     `, "Guarde este e-mail: o anexo é a via assinada do documento."),
@@ -89,8 +119,8 @@ export function emailConcluido(p: { nome: string; titulo: string; link?: string 
 
 export function emailAviso(p: { nome: string; titulo: string; texto: string; link?: string; rotuloLink?: string }): string {
   return moldura(`
-    <p style="margin:0 0 16px; color:#17112e;">Olá, ${escaparHtml(p.nome)}.</p>
-    <p style="margin:0 0 12px; color:#4a4462;">${p.texto}</p>
+    <p style="margin:0 0 16px; color:${TINTA};">Olá, ${escaparHtml(p.nome)}.</p>
+    <p style="margin:0 0 12px; color:${SUAVE};">${p.texto}</p>
     ${cartaoDoDocumento(p.titulo)}
     ${p.link ? botao(p.link, p.rotuloLink || "Abrir documento", "violeta") : ""}
   `, "Mensagem automática do Softeum Sign.");

@@ -5,33 +5,36 @@
  * os valores. Cor é TOKEN, nunca classe de paleta: o tema escuro é só a
  * redefinição destas variáveis.
  *
- * Direção: inspirada no DocuSign — superfície clara e calma, um violeta
- * profundo como ação, tinta quase preta levemente arroxeada e o AMARELO
- * reservado ao momento de assinar (é o "botão da caneta").
+ * Direção (dez/2026): fiel ao portfólio "Luma" — monocromático (preto,
+ * cinza-claro #f5f5f8 e branco), área clara em cima e uma FAIXA PRETA presa
+ * embaixo, títulos grandes e finos em Urbanist, abas e botões em pílula. A
+ * única cor é a da marca Softeum (rosa → lilás → azul do logo), e ela só
+ * aparece como luz: nos cartões com brilho da faixa preta e no cartão de
+ * destaque. O rosa sólido continua reservado ao ato de assinar.
  */
 
 :root {
-  --cor-fundo: #f6f5fa;
+  --cor-fundo: #f5f5f8;
   --cor-superficie: #ffffff;
-  --cor-recuo: #f0eef7;
-  --cor-fio: #e4e1ee;
-  --cor-fio-forte: #cdc8dd;
+  --cor-recuo: #efeff3;
+  --cor-fio: #e7e7ec;
+  --cor-fio-forte: #d2d2da;
 
-  --cor-tinta: #17112e;
-  --cor-tinta-suave: #4a4462;
-  --cor-tinta-fraca: #5f5977;
+  --cor-tinta: #0b0b0d;
+  --cor-tinta-suave: #4a4a53;
+  --cor-tinta-fraca: #5d5d67;
 
-  --cor-acento: #4c2bd9;
-  --cor-acento-fraco: #efebff;
-  --cor-acento-solido: #4c2bd9;
-  --cor-acento-solido-hover: #3d1fbd;
+  --cor-acento: #0b0b0d;
+  --cor-acento-fraco: #ececf0;
+  --cor-acento-solido: #0b0b0d;
+  --cor-acento-solido-hover: #2a2a30;
   --cor-acento-tinta: #ffffff;
 
-  /* O amarelo da assinatura: fundo do botão "Assinar" e da etiqueta do campo. */
-  --cor-destaque: #ffc928;
-  --cor-destaque-hover: #f5b800;
-  --cor-destaque-tinta: #1a1300;
-  --cor-destaque-fraco: #fff6d6;
+  /* O rosa da assinatura: botão "Assinar", etiqueta "Assine aqui" e o campo da vez. */
+  --cor-destaque: #f49ab8;
+  --cor-destaque-hover: #ef86a9;
+  --cor-destaque-tinta: #3b0e22;
+  --cor-destaque-fraco: #fdebf2;
 
   --cor-risco-solido: #c81e1e;
   --cor-risco-solido-hover: #a91818;
@@ -39,23 +42,33 @@
   --cor-ok-solido: #047857;
   --cor-ok-solido-hover: #036649;
   --cor-ok-tinta: #ffffff;
-  --cor-ok: #047857;
-  --cor-ok-fraco: #e7f7f0;
-  --cor-alerta: #9a4a06;
-  --cor-alerta-fraco: #fef5e7;
+  --cor-ok: #0b7a50;
+  --cor-ok-fraco: #e6f5ee;
+  --cor-alerta: #93500a;
+  --cor-alerta-fraco: #fcf1e2;
   --cor-risco: #c81e1e;
-  --cor-risco-fraco: #fdecec;
-  --cor-info: #0e6a84;
-  --cor-info-fraco: #e6f6fa;
+  --cor-risco-fraco: #fcecec;
+  --cor-info: #1e6bae;
+  --cor-info-fraco: #e8f2fc;
 
-  /* A faixa escura do topo da tela de assinatura e do rodapé do app. */
-  --cor-noite: #17112e;
-  --cor-noite-tinta: #d9d4ee;
+  /* As faixas escuras (home, login, topo da tela de assinatura), com o brilho. */
+  --cor-noite: #000000;
+  --cor-noite-tinta: #a1a1aa;
 
-  --cor-veu: rgb(14 9 34 / 0.55);
+  /* A faixa preta do Luma: cartões e fios sobre o preto. */
+  --cor-noite-2: #161618;
+  --cor-noite-3: #232327;
+  --cor-noite-fio: rgb(255 255 255 / 0.08);
 
-  --sombra-cartao: 0 1px 2px rgb(23 17 46 / 0.05);
-  --sombra-flutuante: 0 4px 6px -2px rgb(23 17 46 / 0.07), 0 16px 32px -8px rgb(23 17 46 / 0.16);
+  /* As três cores do logo: só como LUZ (brilho e cartão de destaque). */
+  --marca-rosa: #f6a6bf;
+  --marca-lilas: #c2aaec;
+  --marca-azul: #7ebfec;
+
+  --cor-veu: rgb(0 0 0 / 0.5);
+
+  --sombra-cartao: 0 1px 2px rgb(11 11 13 / 0.04), 0 12px 32px -24px rgb(11 11 13 / 0.25);
+  --sombra-flutuante: 0 4px 6px -2px rgb(11 11 13 / 0.06), 0 18px 36px -10px rgb(11 11 13 / 0.18);
 
   color-scheme: light;
 }
@@ -67,74 +80,74 @@ b {
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --cor-fundo: #0e0b1a;
-    --cor-superficie: #161227;
-    --cor-recuo: #1d1833;
-    --cor-fio: #2a2445;
-    --cor-fio-forte: #3a3359;
-    --cor-tinta: #ece9f7;
-    --cor-tinta-suave: #bdb7d4;
-    --cor-tinta-fraca: #9c96b6;
-    --cor-acento: #a796ff;
-    --cor-acento-fraco: #241c4a;
-    --cor-acento-solido: #6a4cff;
-    --cor-acento-solido-hover: #7b61ff;
-    --cor-acento-tinta: #ffffff;
-    --cor-destaque-fraco: #2f2608;
+    --cor-fundo: #0b0b0d;
+    --cor-superficie: #141416;
+    --cor-recuo: #1c1c1f;
+    --cor-fio: #26262b;
+    --cor-fio-forte: #38383f;
+    --cor-tinta: #f5f5f8;
+    --cor-tinta-suave: #b6b6bf;
+    --cor-tinta-fraca: #9a9aa4;
+    --cor-acento: #f5f5f8;
+    --cor-acento-fraco: #222226;
+    --cor-acento-solido: #f5f5f8;
+    --cor-acento-solido-hover: #d9d9e0;
+    --cor-acento-tinta: #0b0b0d;
+    --cor-destaque-fraco: #3a1a2a;
     --cor-risco-solido: #f87171;
     --cor-risco-solido-hover: #fb8c8c;
     --cor-risco-tinta: #2a0a0a;
     --cor-ok-solido: #34d399;
     --cor-ok-solido-hover: #4ade9f;
     --cor-ok-tinta: #06281c;
-    --cor-ok: #34d399;
-    --cor-ok-fraco: #0b2b22;
-    --cor-alerta: #f5a524;
-    --cor-alerta-fraco: #2d220c;
+    --cor-ok: #3dd49a;
+    --cor-ok-fraco: #0d2c22;
+    --cor-alerta: #f0aa3c;
+    --cor-alerta-fraco: #2e230e;
     --cor-risco: #f87171;
-    --cor-risco-fraco: #341719;
-    --cor-info: #38c8e6;
-    --cor-info-fraco: #0b2a33;
-    --cor-noite: #07050f;
-    --sombra-cartao: 0 1px 2px rgb(0 0 0 / 0.3);
-    --sombra-flutuante: 0 4px 6px -2px rgb(0 0 0 / 0.35), 0 16px 32px -8px rgb(0 0 0 / 0.5);
-    --cor-veu: rgb(3 2 10 / 0.7);
+    --cor-risco-fraco: #351719;
+    --cor-info: #7dbbea;
+    --cor-info-fraco: #10263a;
+    --cor-noite: #000000;
+    --sombra-cartao: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 16px 40px -24px rgb(0 0 0 / 0.8);
+    --sombra-flutuante: 0 4px 6px -2px rgb(0 0 0 / 0.35), 0 18px 36px -10px rgb(0 0 0 / 0.55);
+    --cor-veu: rgb(3 2 8 / 0.7);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --cor-fundo: #0e0b1a;
-  --cor-superficie: #161227;
-  --cor-recuo: #1d1833;
-  --cor-fio: #2a2445;
-  --cor-fio-forte: #3a3359;
-  --cor-tinta: #ece9f7;
-  --cor-tinta-suave: #bdb7d4;
-  --cor-tinta-fraca: #9c96b6;
-  --cor-acento: #a796ff;
-  --cor-acento-fraco: #241c4a;
-  --cor-acento-solido: #6a4cff;
-  --cor-acento-solido-hover: #7b61ff;
-  --cor-acento-tinta: #ffffff;
-  --cor-destaque-fraco: #2f2608;
+  --cor-fundo: #0b0b0d;
+  --cor-superficie: #141416;
+  --cor-recuo: #1c1c1f;
+  --cor-fio: #26262b;
+  --cor-fio-forte: #38383f;
+  --cor-tinta: #f5f5f8;
+  --cor-tinta-suave: #b6b6bf;
+  --cor-tinta-fraca: #9a9aa4;
+  --cor-acento: #f5f5f8;
+  --cor-acento-fraco: #222226;
+  --cor-acento-solido: #f5f5f8;
+  --cor-acento-solido-hover: #d9d9e0;
+  --cor-acento-tinta: #0b0b0d;
+  --cor-destaque-fraco: #3a1a2a;
   --cor-risco-solido: #f87171;
   --cor-risco-solido-hover: #fb8c8c;
   --cor-risco-tinta: #2a0a0a;
   --cor-ok-solido: #34d399;
   --cor-ok-solido-hover: #4ade9f;
   --cor-ok-tinta: #06281c;
-  --cor-ok: #34d399;
-  --cor-ok-fraco: #0b2b22;
-  --cor-alerta: #f5a524;
-  --cor-alerta-fraco: #2d220c;
+  --cor-ok: #3dd49a;
+  --cor-ok-fraco: #0d2c22;
+  --cor-alerta: #f0aa3c;
+  --cor-alerta-fraco: #2e230e;
   --cor-risco: #f87171;
-  --cor-risco-fraco: #341719;
-  --cor-info: #38c8e6;
-  --cor-info-fraco: #0b2a33;
-  --cor-noite: #07050f;
-  --sombra-cartao: 0 1px 2px rgb(0 0 0 / 0.3);
-  --sombra-flutuante: 0 4px 6px -2px rgb(0 0 0 / 0.35), 0 16px 32px -8px rgb(0 0 0 / 0.5);
-  --cor-veu: rgb(3 2 10 / 0.7);
+  --cor-risco-fraco: #351719;
+  --cor-info: #7dbbea;
+  --cor-info-fraco: #10263a;
+  --cor-noite: #000000;
+  --sombra-cartao: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 16px 40px -24px rgb(0 0 0 / 0.8);
+  --sombra-flutuante: 0 4px 6px -2px rgb(0 0 0 / 0.35), 0 18px 36px -10px rgb(0 0 0 / 0.55);
+  --cor-veu: rgb(3 2 8 / 0.7);
   color-scheme: dark;
 }
 
@@ -172,6 +185,12 @@ b {
   --color-info-fraco: var(--cor-info-fraco);
   --color-noite: var(--cor-noite);
   --color-noite-tinta: var(--cor-noite-tinta);
+  --color-noite-2: var(--cor-noite-2);
+  --color-noite-3: var(--cor-noite-3);
+  --color-noite-fio: var(--cor-noite-fio);
+  --color-marca-rosa: var(--marca-rosa);
+  --color-marca-lilas: var(--marca-lilas);
+  --color-marca-azul: var(--marca-azul);
   --color-veu: var(--cor-veu);
   --shadow-cartao: var(--sombra-cartao);
   --shadow-flutuante: var(--sombra-flutuante);
@@ -193,10 +212,16 @@ b {
   --container-pagina: 1320px;
   --container-leitura: 960px;
 
-  --font-weight-medium: 510;
+  --font-weight-medium: 500;
   --font-weight-semibold: 600;
 
-  --font-sans: var(--font-jakarta), "Segoe UI Variable Text", "Segoe UI",
+  /* Raios do Luma: mais generosos que o padrão do Tailwind. */
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+  --radius-3xl: 1.875rem;
+
+  --font-sans: var(--font-urbanist), "Segoe UI Variable Text", "Segoe UI",
     -apple-system, system-ui, Roboto, "Helvetica Neue", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-assinatura: var(--font-assinatura-1), cursive;
@@ -229,6 +254,154 @@ body {
   background-clip: content-box;
 }
 
+/* Ícone do botão de tema: a lua no claro, o sol no escuro, sem esperar o JS. */
+.tema-sol { display: none; }
+:root[data-theme="dark"] .tema-sol { display: block; }
+:root[data-theme="dark"] .tema-lua { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .tema-sol { display: block; }
+  :root:not([data-theme="light"]) .tema-lua { display: none; }
+}
+
+/* O degradê do logo (rosa → lilás → azul). Só em marca e destaque, nunca em texto. */
+@utility degrade-marca {
+  background-image: linear-gradient(115deg, var(--marca-rosa) 0%, var(--marca-lilas) 50%, var(--marca-azul) 100%);
+}
+
+/*
+ * O brilho do Luma nas faixas escuras: fundo violeta profundo e, embaixo, as
+ * três cores do logo desfocadas. Vai junto com `bg-noite text-white`.
+ */
+@utility brilho {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-image: radial-gradient(120% 90% at 50% 100%, #4a3486 0%, #241a45 45%, var(--cor-noite) 100%);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: auto -10% -35% -10%;
+    height: 80%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(36% 55% at 26% 62%, var(--marca-rosa), transparent 72%),
+      radial-gradient(36% 55% at 74% 62%, var(--marca-azul), transparent 72%),
+      radial-gradient(48% 60% at 50% 58%, var(--marca-lilas), transparent 75%);
+    filter: blur(32px);
+    opacity: 0.85;
+  }
+}
+
+/* A versão discreta, para a barra do topo da tela de assinatura. */
+@utility brilho-suave {
+  /* Sem position: a barra é sticky, e sticky já posiciona o ::before. */
+  isolation: isolate;
+  overflow: hidden;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 40% 10% -120% 10%;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(30% 60% at 25% 50%, var(--marca-rosa), transparent 70%),
+      radial-gradient(30% 60% at 75% 50%, var(--marca-azul), transparent 70%),
+      radial-gradient(40% 70% at 50% 50%, var(--marca-lilas), transparent 72%);
+    filter: blur(28px);
+    opacity: 0.45;
+  }
+}
+
+/*
+ * Cartão com brilho (os cartões da faixa preta do Luma): vidro escuro com a
+ * luz da Softeum vindo de baixo e uma forma desfocada no meio. `forma-1/2/3`
+ * troca o desenho da luz.
+ */
+@utility cartao-brilho {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(90% 70% at 50% 100%, rgb(194 170 236 / 0.55), transparent 70%),
+    linear-gradient(180deg, #1c1a24 0%, #2a2338 100%);
+  border: 1px solid rgb(255 255 255 / 0.12);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.12) inset, 0 24px 48px -24px rgb(194 170 236 / 0.45);
+  &::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -8%;
+    width: 78%;
+    aspect-ratio: 1.1;
+    transform: translateX(-50%);
+    z-index: -1;
+    filter: blur(18px);
+    background: radial-gradient(55% 55% at 50% 60%, #ffffff 0%, var(--marca-lilas) 35%, var(--marca-rosa) 65%, transparent 80%);
+    clip-path: polygon(0% 100%, 10% 45%, 30% 62%, 50% 8%, 70% 62%, 90% 45%, 100% 100%);
+    opacity: 0.9;
+  }
+}
+@utility forma-2 {
+  &::before {
+    clip-path: polygon(0% 100%, 0% 60%, 25% 35%, 55% 55%, 80% 20%, 100% 40%, 100% 100%);
+    background: radial-gradient(55% 55% at 50% 60%, #ffffff 0%, var(--marca-azul) 35%, var(--marca-lilas) 65%, transparent 80%);
+  }
+}
+@utility forma-3 {
+  &::before {
+    clip-path: polygon(50% 5%, 100% 55%, 100% 100%, 0% 100%, 0% 55%);
+    background: radial-gradient(55% 55% at 50% 60%, #ffffff 0%, var(--marca-rosa) 35%, var(--marca-azul) 70%, transparent 82%);
+  }
+}
+/* Versão apagada (vazio / "novo"): o cinza dos cartões inativos do Luma. */
+@utility cartao-apagado {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(180deg, #1a1a1d 0%, #26262b 100%);
+  border: 1px solid rgb(255 255 255 / 0.1);
+  &::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -10%;
+    width: 70%;
+    aspect-ratio: 1.1;
+    transform: translateX(-50%);
+    z-index: -1;
+    filter: blur(18px);
+    background: radial-gradient(55% 55% at 50% 60%, #d4d4da 0%, #6b6b74 55%, transparent 80%);
+    clip-path: polygon(0% 100%, 0% 60%, 25% 35%, 55% 55%, 80% 20%, 100% 40%, 100% 100%);
+    opacity: 0.7;
+  }
+}
+
+/* O cartão alto de destaque (o cartão rosa do Luma), com o "S" do logo desfocado. */
+@utility cartao-destaque {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(180deg, #fbd3e0 0%, #f49ab8 55%, #e9a6d6 100%);
+  color: #2a0a18;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 12% 8% -10% 8%;
+    z-index: -1;
+    background: url("/logo-softeum.png") center / contain no-repeat;
+    filter: blur(14px) saturate(0.4) brightness(1.6);
+    opacity: 0.85;
+  }
+}
+
+/* A trilha pontilhada da faixa de dias. */
+@utility trilha-pontos {
+  background-image: radial-gradient(circle, var(--cor-fio-forte) 1.2px, transparent 1.6px);
+  background-size: 14px 14px;
+  background-position: center;
+}
+
 @keyframes surgir {
   from { opacity: 0; transform: translateY(10px); }
   to   { opacity: 1; transform: none; }
@@ -252,7 +425,7 @@ body {
   }
 }
 
-/* A etiqueta amarela "Assine aqui" que aponta para o campo da vez. */
+/* A etiqueta rosa "Assine aqui" que aponta para o campo da vez. */
 @utility seta-direita {
   clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 0 100%);
 }

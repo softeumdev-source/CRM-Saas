@@ -31,7 +31,7 @@ export function Cartao({
   return (
     <div
       className={[
-        "bg-superficie border border-fio rounded-2xl shadow-cartao",
+        "bg-superficie rounded-3xl shadow-cartao",
         PREENCHIMENTO[preenchimento],
         className,
       ].join(" ")}

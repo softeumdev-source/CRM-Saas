@@ -57,7 +57,7 @@ export function Segmentado<C extends string>({
     <div
       role="group"
       aria-label={rotulo}
-      className={`flex min-w-0 max-w-full items-center gap-1 overflow-x-auto rounded-xl bg-recuo p-1 ${className}`}
+      className={`flex min-w-0 max-w-full items-center gap-1 overflow-x-auto rounded-full border border-fio bg-superficie p-1 shadow-cartao ${className}`}
     >
       {itens.map((item) => {
         const ativo = item.chave === valor;
@@ -68,10 +68,10 @@ export function Segmentado<C extends string>({
             aria-pressed={ativo}
             onClick={() => aoTrocar(item.chave)}
             className={[
-              "foco flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5",
+              "foco flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5",
               "text-rotulo font-semibold transition-[background-color,color] duration-150 ease-out",
               "pointer-coarse:min-h-11",
-              ativo ? "bg-superficie text-acento shadow-cartao" : "text-tinta-suave hover:text-tinta",
+              ativo ? "bg-acento-solido text-acento-tinta" : "text-tinta-suave hover:text-tinta",
             ].join(" ")}
           >
             {item.rotulo}

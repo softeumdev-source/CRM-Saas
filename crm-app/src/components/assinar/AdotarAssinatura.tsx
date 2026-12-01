@@ -79,7 +79,7 @@ export function AdotarAssinatura({
             type="button"
             onClick={adotar}
             disabled={ocupado}
-            className="foco rounded-xl bg-destaque px-5 py-2.5 text-corpo font-semibold text-destaque-tinta transition-[background-color] duration-150 ease-out hover:bg-destaque-hover disabled:opacity-60"
+            className="foco rounded-full bg-destaque px-5 py-2.5 text-corpo font-semibold text-destaque-tinta transition-[background-color] duration-150 ease-out hover:bg-destaque-hover disabled:opacity-60"
           >
             Adotar e assinar
           </button>

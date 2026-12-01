@@ -50,33 +50,48 @@ function LoginForm() {
 
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
-      <section className="hidden lg:flex flex-col justify-between bg-noite p-12 text-white">
-        <span className="inline-flex items-center gap-2">
-          {/* eslint-disable-next-line @next/next/no-img-element -- SVG local */}
-          <img src="/logo.svg" alt="" className="h-9 w-9" />
-          <span className="text-corpo-lg font-semibold">Softeum <span className="text-destaque">Sign</span></span>
-        </span>
-        <div>
-          <h2 className="text-display font-semibold max-w-[16ch]">Assinatura eletrônica sem papel e sem espera.</h2>
-          <ul className="mt-6 space-y-2 text-corpo text-noite-tinta">
-            <li>✓ Envie qualquer PDF e marque onde cada pessoa assina</li>
-            <li>✓ Ordem de assinatura, lembretes automáticos e prazos</li>
-            <li>✓ Certificado de conclusão com trilha de auditoria</li>
-            <li>✓ Verificação pública de autenticidade por hash</li>
-          </ul>
+      <section className="hidden lg:flex flex-col justify-between overflow-hidden bg-noite p-12 text-white">
+        {/* Capa no estilo do Luma: marca grande e fina, texto curto, cartões com brilho. */}
+        <div className="flex items-start justify-between gap-8">
+          <div>
+            <p className="text-corpo-lg font-light text-noite-tinta">Assinatura eletrônica</p>
+            <span className="mt-2 flex items-center gap-4">
+              {/* eslint-disable-next-line @next/next/no-img-element -- PNG local do logo */}
+              <img src="/logo-softeum.png" alt="" className="h-16 w-16" />
+              <span className="text-7xl font-light leading-none tracking-tight">Softeum Sign</span>
+            </span>
+          </div>
+          <div className="max-w-[24ch] pt-2">
+            <p className="text-corpo font-medium">Prova de autenticidade</p>
+            <p className="mt-2 text-rotulo text-noite-tinta">
+              Cada documento sai lacrado, com certificado de conclusão e trilha de auditoria — e qualquer pessoa confere pelo hash.
+            </p>
+          </div>
         </div>
-        <p className="text-rotulo text-noite-tinta">MP 2.200-2/2001 · Lei 14.063/2020</p>
+
+        <p className="max-w-[34ch] text-3xl font-light leading-snug">
+          Envie qualquer PDF, marque onde cada pessoa assina e acompanhe tudo em tempo real.
+        </p>
+
+        <div className="flex items-end justify-between gap-6">
+          <div className="flex gap-3" aria-hidden>
+            <span className="cartao-brilho h-36 w-28 rounded-3xl" />
+            <span className="cartao-brilho forma-2 h-36 w-28 translate-y-4 rounded-3xl" />
+            <span className="cartao-brilho forma-3 h-36 w-28 translate-y-8 rounded-3xl" />
+          </div>
+          <p className="text-rotulo text-noite-tinta">MP 2.200-2/2001 · Lei 14.063/2020</p>
+        </div>
       </section>
       <div className="flex items-center justify-center bg-fundo px-4 py-10">
       <div className="w-full max-w-md">
         <div className="flex flex-col items-center mb-6">
-          {/* eslint-disable-next-line @next/next/no-img-element -- SVG local de 48px */}
-          <img src="/logo.svg" alt="" className="h-12 w-12 mb-3" />
-          <h1 className="text-titulo font-semibold text-tinta tracking-tight">Entrar no Softeum Sign</h1>
+          {/* eslint-disable-next-line @next/next/no-img-element -- PNG local do logo, 56px */}
+          <img src="/logo-softeum.png" alt="" className="h-14 w-14 mb-3" />
+          <h1 className="text-4xl font-light text-tinta tracking-tight">Entrar</h1>
           <p className="text-rotulo text-tinta-suave mt-1">Envie e acompanhe documentos para assinatura</p>
         </div>
 
-        <div className="surge bg-superficie rounded-2xl border border-fio shadow-cartao p-6">
+        <div className="surge bg-superficie rounded-3xl shadow-cartao p-7">
           {recuperado ? (
             <div className="text-center space-y-3">
               <p className="text-corpo text-tinta-suave">
