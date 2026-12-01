@@ -32,7 +32,7 @@ npm run build
 
 O app lê etapas, funis e regras do BANCO. Uma migration só commitada não muda
 nada para quem usa o sistema: aplique também no projeto Supabase
-`softeum-crm` (ref `gvdiyeomfprevxhgdynw`), e confira o resultado com um
+`softeum-sign` (antigo `softeum-crm`; ref `gvdiyeomfprevxhgdynw`), e confira o resultado com um
 `select` depois — não confie no "success".
 
 O contrário também vale: nunca aplique SQL no banco sem deixar o arquivo em
@@ -45,7 +45,9 @@ que aplicada no Supabase, sem deploy. Mudança de código só chega com o push e
 
 ## Onde isto roda
 
-- Produção: `main` → Vercel (projeto `crm-saas`) → <https://crm.softeum.com.br>
+- Repositório: `softeumdev-source/softeum-sign` (antigo `CRM-Saas`).
+- Produção: `main` → Vercel (projeto `softeum-sign`, antigo `crm-saas`) →
+  <https://crm.softeum.com.br> e <https://assinatura.softeum.com.br>
 - Cada branch gera preview automático; preview tem proteção SSO da Vercel.
 - Região `gru1`. Os cron jobs vivem no Postgres (`pg_cron`), não na Vercel, e
   chamam o app de volta por `pg_net` usando `app_url` do Vault.

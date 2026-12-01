@@ -1,5 +1,5 @@
 // NEXT_PUBLIC_* sao valores publicos por design (o anon key e protegido por RLS no banco).
-// Os defaults abaixo apontam para o projeto Supabase "softeum-crm" e podem ser sobrescritos
+// Os defaults abaixo apontam para o projeto Supabase "softeum-sign" (antigo "softeum-crm") e podem ser sobrescritos
 // via variavel de ambiente no Vercel, se o projeto Supabase mudar no futuro.
 export const SUPABASE_URL =
   process.env.NEXT_PUBLIC_SUPABASE_URL || "https://gvdiyeomfprevxhgdynw.supabase.co";
