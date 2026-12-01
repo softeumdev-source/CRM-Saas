@@ -10,14 +10,16 @@
 >   azul `#7ebfec` (tokens `marca-*`) nos `cartao-brilho` da faixa preta, no
 >   `cartao-destaque` (o cartão rosa alto, com o "S" desfocado) e na capa do
 >   login. O rosa sólido (`destaque` `#f49ab8`) é só para o ato de assinar.
-> - **Estrutura da tela inicial** (`components/inicio/PainelFoco.tsx`), a tela
->   "de foco" do Luma: um palco preto em três colunas — à esquerda o título e os
->   números do dia (assinadas hoje, taxa de conclusão, vencem em 7 dias); no
->   meio UM envelope em destaque num `cartao-brilho`, com barra de progresso e
->   controles anterior/próximo como um player (os que esperam a minha
->   assinatura vêm primeiro); à direita a fila "Em andamento" com miniaturas,
->   que troca o destaque. Embaixo, área clara com atividade, concluídos e o
->   upload.
+> - **Estrutura da tela inicial** (`components/inicio/Painel.tsx`): área clara
+>   em cima — título grande, a "mesa de assinatura" (a figura do Luma, que
+>   também recebe o PDF), a faixa de dias com pontos, a trilha do dia, quatro
+>   cartões de métrica com mini gráfico e o cartão de destaque; embaixo, a
+>   **faixa preta** presa com uma alça, com o palco "de foco"
+>   (`components/inicio/PainelFoco.tsx`): à esquerda números que não se repetem
+>   em cima (enviados em 7 dias, concluídos em 30 dias, ritmo semanal); no meio
+>   UM envelope em destaque num `cartao-brilho`, com barra de progresso e
+>   controles anterior/próximo (os que esperam a minha assinatura vêm
+>   primeiro); à direita a fila "Em andamento" com miniaturas.
 > - **Tipografia**: Urbanist; títulos de página em 48px peso 300; números
 >   grandes em peso 300.
 > - Abas, pastas, botões e busca em **pílula** (`rounded-full`); a navegação do
