@@ -105,8 +105,7 @@ export function AdotarAssinatura({
         valor={modo}
         aoTrocar={(m) => setModo(m as Modo)}
         idBase="adotar"
-        variante="sublinhado"
-        className="mb-4 border-b border-fio"
+        className="mb-4"
       />
 
       <PainelDaAba idBase="adotar" chave="estilo" ativa={modo === "estilo"}>
@@ -114,7 +113,7 @@ export function AdotarAssinatura({
           {FONTES_DE_ASSINATURA.map((f) => (
             <label
               key={f.id}
-              className={`flex cursor-pointer items-center gap-4 rounded-xl border px-4 py-3 transition-[border-color,background-color] duration-150 ${fonte === f.id ? "border-acento bg-acento-fraco" : "border-fio hover:border-fio-forte"}`}
+              className={`flex cursor-pointer items-center gap-4 rounded-2xl border bg-white px-4 py-3 transition-[border-color,box-shadow] duration-150 ${fonte === f.id ? "border-[#0b0b0d] shadow-cartao" : "border-fio hover:border-fio-forte"}`}
             >
               <input type="radio" name="fonte" className="h-4 w-4 accent-[var(--cor-acento)]" checked={fonte === f.id} onChange={() => setFonte(f.id)} />
               <span className="min-w-0 flex-1 truncate text-[30px] leading-tight" style={{ fontFamily: f.familia, fontWeight: f.peso, color: "#0f1f6b" }}>
@@ -142,8 +141,8 @@ export function AdotarAssinatura({
       </PainelDaAba>
 
       <PainelDaAba idBase="adotar" chave="imagem" ativa={modo === "imagem"}>
-        <label className="flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-fio-forte px-4 py-8 text-center hover:bg-recuo">
-          <ImageUp className="h-6 w-6 text-acento" aria-hidden />
+        <label className="flex cursor-pointer flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-fio-forte px-4 py-8 text-center hover:bg-recuo">
+          <ImageUp className="h-6 w-6 text-tinta" aria-hidden />
           <span className="text-corpo font-medium">Foto ou imagem da sua assinatura (PNG ou JPG)</span>
           <span className="text-rotulo text-tinta-suave">Assine num papel branco e fotografe bem de perto.</span>
           <input
@@ -157,7 +156,7 @@ export function AdotarAssinatura({
           />
         </label>
         {imagem && (
-          <div className="mt-3 flex justify-center rounded-xl border border-fio bg-white p-3">
+          <div className="mt-3 flex justify-center rounded-2xl border border-fio bg-white p-3">
             {/* eslint-disable-next-line @next/next/no-img-element -- prévia local */}
             <img src={imagem} alt="Prévia da assinatura" className="max-h-24" />
           </div>
