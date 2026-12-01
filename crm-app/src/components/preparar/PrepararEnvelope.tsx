@@ -750,7 +750,7 @@ export function PrepararEnvelope({
           </aside>
 
           {/* Documento sobre a faixa preta */}
-          <div className={`min-w-0 rounded-3xl bg-noite p-4 sm:p-8 ${armado ? "cursor-crosshair" : ""}`}>
+          <div className={`min-w-0 rounded-3xl bg-noite p-4 text-white ring-1 ring-noite-fio sm:p-8 ${armado ? "cursor-crosshair" : ""}`}>
             <div className="mb-4 flex items-center justify-between text-rotulo text-noite-tinta">
               <span className="truncate">{documento.arquivo_nome}</span>
               <span className="shrink-0 tabular">
