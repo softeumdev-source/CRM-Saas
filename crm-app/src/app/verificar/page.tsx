@@ -8,17 +8,16 @@ export const metadata: Metadata = { title: "Verificar autenticidade" };
 export default function Verificar() {
   return (
     <div className="min-h-screen bg-fundo">
-      <header className="border-b border-fio bg-superficie">
-        <div className="mx-auto flex h-16 max-w-pagina items-center px-4 sm:px-6">
+      {/* Topo claro, como o do app e o da tela de assinatura. */}
+      <header className="sticky top-0 z-40 bg-fundo/80 backdrop-blur-md">
+        <div className="mx-auto flex h-18 max-w-pagina items-center gap-4 px-4 sm:px-6">
           <Link href="/inicio" className="foco rounded-lg"><Logo /></Link>
+          <Link href="/inicio" className="foco ml-auto rounded-full bg-superficie px-4.5 py-2 text-rotulo font-medium text-tinta shadow-cartao hover:bg-recuo">
+            Entrar no Softeum Sign
+          </Link>
         </div>
       </header>
-      <main className="mx-auto max-w-leitura px-4 py-10 sm:px-6">
-        <h1 className="text-5xl font-light leading-none tracking-tight">Verificar um documento</h1>
-        <p className="mt-2 max-w-[62ch] text-corpo text-tinta-suave">
-          Confira se um PDF foi assinado pelo Softeum Sign e se não foi alterado depois. O arquivo é lido só no seu navegador:
-          calculamos a impressão digital (SHA-256) e comparamos com o registro do envelope.
-        </p>
+      <main className="mx-auto max-w-pagina px-4 pb-16 pt-4 sm:px-6">
         <Verificador />
       </main>
     </div>

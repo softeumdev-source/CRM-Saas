@@ -354,6 +354,14 @@ body {
     background: radial-gradient(55% 55% at 50% 60%, #ffffff 0%, var(--marca-rosa) 35%, var(--marca-azul) 70%, transparent 82%);
   }
 }
+/* Brilho mais baixo e mais fraco: para cartões com texto grande no meio. */
+@utility brilho-baixo {
+  &::before {
+    bottom: -38%;
+    opacity: 0.6;
+  }
+}
+
 /* Versão apagada (vazio / "novo"): o cinza dos cartões inativos do Luma. */
 @utility cartao-apagado {
   position: relative;
