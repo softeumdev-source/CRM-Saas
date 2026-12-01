@@ -11,15 +11,11 @@
 >   `cartao-destaque` (o cartão rosa alto, com o "S" desfocado) e na capa do
 >   login. O rosa sólido (`destaque` `#f49ab8`) é só para o ato de assinar.
 > - **Estrutura da tela inicial** (`components/inicio/Painel.tsx`): área clara
->   em cima — título grande, a "mesa de assinatura" (a figura do Luma, que
->   também recebe o PDF), a faixa de dias com pontos, a trilha do dia, quatro
+>   em cima — título grande e fino, a "mesa de assinatura" (a figura do Luma,
+>   que também recebe o PDF), a faixa de dias com pontos, a trilha do dia, quatro
 >   cartões de métrica com mini gráfico e o cartão de destaque; embaixo, a
->   **faixa preta** presa com uma alça, com o palco "de foco"
->   (`components/inicio/PainelFoco.tsx`): à esquerda números que não se repetem
->   em cima (enviados em 7 dias, concluídos em 30 dias, ritmo semanal); no meio
->   UM envelope em destaque num `cartao-brilho`, com barra de progresso e
->   controles anterior/próximo (os que esperam a minha assinatura vêm
->   primeiro); à direita a fila "Em andamento" com miniaturas.
+>   **faixa preta** presa com uma alça — lista, três cartões com brilho e um
+>   medidor; numa segunda linha, atividade e prazos.
 > - **Tipografia**: Urbanist; títulos de página em 48px peso 300; números
 >   grandes em peso 300.
 > - Abas, pastas, botões e busca em **pílula** (`rounded-full`); a navegação do

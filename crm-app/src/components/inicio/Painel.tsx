@@ -1,16 +1,16 @@
 import Link from "next/link";
-import { ArrowUpRight, ChevronLeft, ChevronRight, ChevronUp, Hourglass } from "lucide-react";
-import { minhaVez, tempoRelativo, type DocumentoResumo } from "@/lib/assinatura/consultas";
+import { ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, ChevronUp, Hourglass } from "lucide-react";
+import { minhaVez, progresso, tempoRelativo, type DocumentoResumo } from "@/lib/assinatura/consultas";
+import { ROTULO_STATUS_DOCUMENTO, type StatusDocumento } from "@/lib/types";
 import { MesaDeAssinatura } from "@/components/documentos/Mesa";
-import { PalcoDeFoco } from "@/components/inicio/PainelFoco";
 
 /*
  * A tela inicial no desenho do Luma:
  *   1. área clara — título grande, a "mesa" (a figura do Luma), a faixa de
  *      dias com pontos, a trilha do dia, quatro cartões com mini gráfico e o
  *      cartão alto de destaque;
- *   2. faixa preta presa embaixo — o palco "de foco" (PainelFoco.tsx): um
- *      envelope em destaque no meio, números à esquerda, a fila à direita.
+ *   2. faixa preta presa embaixo — lista à esquerda, três cartões com brilho
+ *      no meio, medidor à direita; e, numa segunda linha, atividade e prazos.
  * Monocromático; a cor da Softeum só aparece como luz.
  */
 
@@ -118,6 +118,28 @@ function MiniBolha() {
   );
 }
 
+/** Medidor da faixa preta: arco fino com marcações, em branco. */
+function Medidor({ fracao }: { fracao: number }) {
+  const f = Math.max(0, Math.min(1, fracao));
+  const cx = 100, cy = 100, r = 78;
+  const ang = Math.PI * (1 - f);
+  const ticks = Array.from({ length: 31 }, (_, i) => {
+    const t = Math.PI * (1 - i / 30);
+    const r1 = 88, r2 = i % 5 ? 92 : 96;
+    return <line key={i} x1={cx + r1 * Math.cos(t)} y1={cy - r1 * Math.sin(t)} x2={cx + r2 * Math.cos(t)} y2={cy - r2 * Math.sin(t)} stroke="rgb(255 255 255 / 0.35)" strokeWidth="1" />;
+  });
+  return (
+    <svg viewBox="0 0 200 110" className="w-full max-w-56" aria-hidden>
+      {ticks}
+      <path d={`M${cx - r} ${cy} A${r} ${r} 0 0 1 ${cx + r} ${cy}`} fill="none" stroke="rgb(255 255 255 / 0.1)" strokeWidth="2" />
+      {f > 0 && (
+        <path d={`M${cx - r} ${cy} A${r} ${r} 0 0 1 ${(cx + r * Math.cos(ang)).toFixed(1)} ${(cy - r * Math.sin(ang)).toFixed(1)}`} fill="none" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" />
+      )}
+      <circle cx={(cx + r * Math.cos(ang)).toFixed(1)} cy={(cy - r * Math.sin(ang)).toFixed(1)} r="3.5" fill="#ffffff" />
+    </svg>
+  );
+}
+
 /* ------------------------------------------------------------------------- */
 
 export function PainelInicio({
@@ -182,7 +204,20 @@ export function PainelInicio({
   const vencendo = docs
     .filter((d) => d.status === "enviado" && d.expira_em && new Date(d.expira_em).getTime() - agora < 7 * DIA)
     .sort((a, b) => new Date(a.expira_em!).getTime() - new Date(b.expira_em!).getTime());
+  const comPrazo = docs
+    .filter((d) => d.status === "enviado" && d.expira_em)
+    .sort((a, b) => new Date(a.expira_em!).getTime() - new Date(b.expira_em!).getTime())
+    .slice(0, 4);
 
+  // Concluídos por semana, média das últimas 8 semanas.
+  const oitoSemanas = agora - 56 * DIA;
+  const concluidos8 = docs.filter((d) => d.concluido_em && new Date(d.concluido_em).getTime() > oitoSemanas).length;
+  const porSemana = concluidos8 / 8;
+  const metaSemanal = Math.max(5, Math.ceil(porSemana * 1.5));
+
+  // Faixa preta: até três envelopes em destaque (primeiro os meus), o resto vira "novo".
+  const emDestaque = [...minhaAcao, ...aguardando].slice(0, 3);
+  const recentes = docs.filter((d) => d.status !== "rascunho").slice(0, 5);
   const proximaAssinatura = minhaAcao[0] ? minhaVez(minhaAcao[0], email) : null;
 
   return (
@@ -309,14 +344,158 @@ export function PainelInicio({
         </div>
       </section>
 
-      {/* ===================== 2. FAIXA PRETA: o palco de foco ===================== */}
-      <section className="relative flex-1 rounded-t-3xl bg-noite text-white ring-1 ring-noite-fio">
+      {/* ===================== 2. FAIXA PRETA ===================== */}
+      <section className="relative flex-1 rounded-t-3xl bg-noite text-white">
         {/* A alça do Luma, presa no topo da faixa. */}
         <span className="absolute -top-3 left-1/2 flex h-6 w-14 -translate-x-1/2 items-center justify-center rounded-full bg-noite text-noite-tinta" aria-hidden>
           <ChevronUp className="h-3.5 w-3.5" />
         </span>
-        <div className="mx-auto w-full max-w-pagina px-4 py-10 sm:px-6">
-          <PalcoDeFoco email={email} docs={docs} agora={agora} />
+
+        <div className="mx-auto grid w-full max-w-pagina gap-6 px-4 py-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]">
+          {/* Esquerda: envelopes recentes */}
+          <div>
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-2xl font-light tracking-tight">Envelopes</h2>
+              <Link href="/documentos" className="foco rounded text-rotulo text-noite-tinta hover:text-white">Ver todos</Link>
+            </div>
+            {recentes.length === 0 ? (
+              <p className="mt-4 rounded-2xl bg-noite-2 p-4 text-rotulo text-noite-tinta">Nenhum envelope enviado ainda. Solte um PDF na mesa acima.</p>
+            ) : (
+              <ul className="mt-4 flex flex-col gap-2">
+                {recentes.map((d) => {
+                  const p = progresso(d);
+                  const st = (d.status in ROTULO_STATUS_DOCUMENTO ? d.status : "rascunho") as StatusDocumento;
+                  return (
+                    <li key={d.id}>
+                      <Link href={`/documentos/${d.id}`} className="foco flex items-center gap-3 rounded-2xl bg-noite-2 px-4 py-3 transition-[background-color] duration-150 ease-out hover:bg-noite-3">
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-corpo">{d.titulo}</span>
+                          <span className="block text-[11px] text-noite-tinta">{ROTULO_STATUS_DOCUMENTO[st]}</span>
+                        </span>
+                        <span className="shrink-0 rounded-full border border-noite-fio px-2.5 py-1 text-[11px] text-noite-tinta tabular">
+                          {p.feitos} / {p.total}
+                        </span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          {/* Meio: três cartões com brilho */}
+          <div>
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-2xl font-light tracking-tight">Em andamento</h2>
+              <span className="text-rotulo text-noite-tinta">{minhaAcao.length + aguardando.length} abertos</span>
+            </div>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {emDestaque.map((d, i) => {
+                const p = progresso(d);
+                const meu = minhaVez(d, email);
+                return (
+                  <Link
+                    key={d.id}
+                    href={meu ? `/assinar/${meu.token}` : `/documentos/${d.id}`}
+                    className={`foco cartao-brilho ${i === 1 ? "forma-2" : i === 2 ? "forma-3" : ""} group flex aspect-[4/5] flex-col rounded-3xl p-4 transition-[transform] duration-200 ease-out hover:-translate-y-1`}
+                  >
+                    <span className="flex items-start justify-between gap-2">
+                      <span className="min-w-0">
+                        <span className="line-clamp-2 text-corpo font-medium leading-snug">{d.titulo}</span>
+                        <span className="mt-1 block text-[11px] text-white/70 tabular">{p.feitos} / {p.total}</span>
+                      </span>
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 backdrop-blur transition-[transform] duration-150 ease-out group-hover:translate-x-0.5">
+                        <ArrowRight className="h-4 w-4" aria-hidden />
+                      </span>
+                    </span>
+                    <span className="mt-auto self-start rounded-full bg-black/30 px-2.5 py-1 text-[11px] backdrop-blur">
+                      {meu ? "Sua vez de assinar" : "Aguardando"}
+                    </span>
+                  </Link>
+                );
+              })}
+              {Array.from({ length: Math.max(0, 3 - emDestaque.length) }, (_, i) => (
+                <div key={`vazio-${i}`} className="cartao-apagado flex aspect-[4/5] flex-col justify-between rounded-3xl p-4 text-noite-tinta">
+                  <span className="text-corpo">Espaço livre</span>
+                  <span className="text-[11px]">Envelopes abertos aparecem aqui.</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Direita: medidor */}
+          <div className="flex flex-col items-center rounded-3xl bg-noite-2 p-5 text-center">
+            <h2 className="self-start text-corpo">Ritmo semanal</h2>
+            <p className="self-start text-[11px] text-noite-tinta">concluídos por semana · 8 semanas</p>
+            <div className="mt-4 flex w-full justify-center">
+              <Medidor fracao={porSemana / metaSemanal} />
+            </div>
+            <p className="-mt-10 text-[11px] text-noite-tinta">Média</p>
+            <p className="mt-1 text-4xl font-light leading-none tracking-tight tabular">
+              {porSemana.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}
+              <span className="ml-1 text-rotulo font-normal text-noite-tinta">/ semana</span>
+            </p>
+            <p className="mt-3 text-[11px] text-noite-tinta tabular">{concluidos8} concluídos no período</p>
+          </div>
+        </div>
+
+        {/* Segunda linha da faixa: atividade e prazos */}
+        <div className="mx-auto grid w-full max-w-pagina gap-6 px-4 pb-12 sm:px-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="rounded-3xl bg-noite-2 p-5">
+            <h2 className="text-corpo">Atividade</h2>
+            {eventos.length === 0 ? (
+              <p className="mt-3 text-rotulo text-noite-tinta">Visualizações, assinaturas e recusas aparecem aqui assim que acontecem.</p>
+            ) : (
+              <ol className="mt-3 grid gap-x-8 sm:grid-cols-2">
+                {eventos.slice(0, 8).map((e) => (
+                  <li key={e.id} className="flex gap-3 border-t border-noite-fio py-3">
+                    <span
+                      className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${e.tipo === "concluido" ? "bg-destaque" : e.tipo === "recusado" || e.tipo === "cancelado" || e.tipo === "expirado" ? "bg-risco" : "bg-white"}`}
+                      aria-hidden
+                    />
+                    <span className="min-w-0">
+                      <span className="block text-rotulo">{e.descricao}</span>
+                      <span className="block truncate text-[11px] text-noite-tinta">
+                        {e.documento ? (
+                          <Link href={`/documentos/${e.documento.id}`} className="foco rounded hover:text-white hover:underline">
+                            {e.documento.titulo}
+                          </Link>
+                        ) : null}{" "}
+                        · <span suppressHydrationWarning>{tempoRelativo(e.criado_em)}</span>
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+
+          <div className="rounded-3xl bg-noite-2 p-5">
+            <div className="flex items-baseline justify-between">
+              <h2 className="text-corpo">Vencem primeiro</h2>
+              <Link href="/documentos?pasta=expirando" className="foco rounded text-[11px] text-noite-tinta hover:text-white">Ver todos</Link>
+            </div>
+            {comPrazo.length === 0 ? (
+              <p className="mt-3 text-rotulo text-noite-tinta">Nenhum envelope com data de expiração.</p>
+            ) : (
+              <ul className="mt-3 flex flex-col">
+                {comPrazo.map((d) => {
+                  const faltam = Math.max(0, Math.ceil((new Date(d.expira_em!).getTime() - agora) / DIA));
+                  return (
+                    <li key={d.id} className="border-t border-noite-fio">
+                      <Link href={`/documentos/${d.id}`} className="foco flex items-center gap-3 py-3">
+                        <span className={`flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-full border tabular ${faltam <= 2 ? "border-destaque text-destaque" : "border-noite-fio"}`}>
+                          <span className="text-rotulo font-medium leading-none">{faltam}</span>
+                          <span className="text-[8px] uppercase leading-none tracking-wide">{faltam === 1 ? "dia" : "dias"}</span>
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-rotulo">{d.titulo}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         </div>
       </section>
     </div>
