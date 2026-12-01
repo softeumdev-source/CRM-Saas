@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { traduzirErroDeAcesso } from "@/lib/erros";
 import { Loader2, UserPlus } from "lucide-react";
+import { CampoDeSenha, MolduraDeAcesso, RequisitosDaSenha } from "@/components/acesso/Moldura";
 
 export default function AceitarConvitePage({
   params,
@@ -65,57 +66,32 @@ export default function AceitarConvitePage({
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-recuo px-4">
-      <div className="surge w-full max-w-md bg-superficie rounded-2xl border border-fio shadow-cartao p-6">
-        <div className="flex items-center gap-2 mb-2">
-          <UserPlus className="h-5 w-5 text-acento" />
-          <h1 className="text-titulo font-semibold text-tinta">
-            Bem-vindo ao Softeum Sign
-          </h1>
-        </div>
-        <p className="text-rotulo text-tinta-suave mb-4">
-          {email ? `Conta ${email} ativada!` : "Defina uma senha para ativar sua conta de vendedor."}
-        </p>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="convite-senha" className="text-rotulo font-medium text-tinta-suave block mb-1">
-              Senha
-            </label>
-            <input id="convite-senha"
-              type="password"
-              required
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-              className="foco w-full px-3 py-2.5 text-corpo bg-recuo border border-fio rounded-xl text-tinta placeholder:text-tinta-fraca hover:border-fio-forte transition-[border-color] duration-150 ease-out"
-            />
-          </div>
-          <div>
-            <label htmlFor="convite-confirmar" className="text-rotulo font-medium text-tinta-suave block mb-1">
-              Confirmar senha
-            </label>
-            <input id="convite-confirmar"
-              type="password"
-              required
-              value={confirmar}
-              onChange={(e) => setConfirmar(e.target.value)}
-              className="foco w-full px-3 py-2.5 text-corpo bg-recuo border border-fio rounded-xl text-tinta placeholder:text-tinta-fraca hover:border-fio-forte transition-[border-color] duration-150 ease-out"
-            />
-          </div>
-          {erro && (
-            <p className="text-rotulo font-medium text-risco bg-risco-fraco rounded-lg px-3 py-2">
-              {erro}
-            </p>
-          )}
-          <button
-            type="submit"
-            disabled={loading}
-            className="foco w-full py-2.5 text-corpo font-semibold text-acento-tinta bg-acento-solido hover:bg-acento-solido-hover rounded-xl flex items-center justify-center gap-2 disabled:opacity-60"
-          >
-            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-            Ativar minha conta
-          </button>
-        </form>
-      </div>
-    </div>
+    <MolduraDeAcesso
+      sobretitulo="Convite para a equipe"
+      titulo={["Bem-vindo", "à equipe"]}
+      texto="Você foi convidado para o Softeum Sign. Crie sua senha e já comece a enviar documentos para assinatura."
+    >
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-recuo text-tinta">
+        <UserPlus className="h-5 w-5" aria-hidden />
+      </span>
+      <h1 className="mt-4 text-4xl font-light tracking-tight text-tinta">Ative sua conta</h1>
+      <p className="mt-1 text-rotulo text-tinta-suave">
+        {email ? `Conta ${email} ativada!` : "Defina uma senha para ativar sua conta."}
+      </p>
+      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <CampoDeSenha id="convite-senha" rotulo="Senha" valor={senha} aoMudar={setSenha} />
+        <CampoDeSenha id="convite-confirmar" rotulo="Confirmar senha" valor={confirmar} aoMudar={setConfirmar} />
+        <RequisitosDaSenha senha={senha} confirmar={confirmar} />
+        {erro && <p className="rounded-full bg-risco-fraco px-4 py-2.5 text-rotulo font-medium text-risco">{erro}</p>}
+        <button
+          type="submit"
+          disabled={loading}
+          className="foco flex w-full items-center justify-center gap-2 rounded-full bg-acento-solido py-3 text-corpo font-semibold text-acento-tinta transition-[background-color,transform] duration-150 ease-out hover:bg-acento-solido-hover active:scale-98 disabled:opacity-60"
+        >
+          {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+          Ativar minha conta
+        </button>
+      </form>
+    </MolduraDeAcesso>
   );
 }

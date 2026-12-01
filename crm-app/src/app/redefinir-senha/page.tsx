@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { traduzirErroDeAcesso } from "@/lib/erros";
+import Link from "next/link";
 import { Loader2, KeyRound } from "lucide-react";
+import { CampoDeSenha, MolduraDeAcesso, RequisitosDaSenha } from "@/components/acesso/Moldura";
 
 export default function RedefinirSenhaPage() {
   const router = useRouter();
@@ -40,54 +42,35 @@ export default function RedefinirSenhaPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-recuo px-4">
-      <div className="surge w-full max-w-md bg-superficie rounded-2xl border border-fio shadow-cartao p-6">
-        <div className="flex items-center gap-2 mb-4">
-          <KeyRound className="h-5 w-5 text-acento" />
-          <h1 className="text-titulo font-semibold text-tinta">
-            Defina sua nova senha
-          </h1>
+    <MolduraDeAcesso
+      sobretitulo="Recuperar acesso"
+      titulo={["Nova", "senha"]}
+      texto="Crie uma senha nova para voltar a enviar e acompanhar seus documentos."
+    >
+      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-recuo text-tinta">
+        <KeyRound className="h-5 w-5" aria-hidden />
+      </span>
+      <h1 className="mt-4 text-4xl font-light tracking-tight text-tinta">Defina sua nova senha</h1>
+      <p className="mt-1 text-rotulo text-tinta-suave">O link do e-mail vale por pouco tempo e só uma vez.</p>
+      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <CampoDeSenha id="nova-senha" rotulo="Nova senha" valor={senha} aoMudar={setSenha} />
+        <CampoDeSenha id="confirmar-senha" rotulo="Confirmar senha" valor={confirmar} aoMudar={setConfirmar} />
+        <RequisitosDaSenha senha={senha} confirmar={confirmar} />
+        {erro && <p className="rounded-full bg-risco-fraco px-4 py-2.5 text-rotulo font-medium text-risco">{erro}</p>}
+        <button
+          type="submit"
+          disabled={loading}
+          className="foco flex w-full items-center justify-center gap-2 rounded-full bg-acento-solido py-3 text-corpo font-semibold text-acento-tinta transition-[background-color,transform] duration-150 ease-out hover:bg-acento-solido-hover active:scale-98 disabled:opacity-60"
+        >
+          {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+          Salvar nova senha
+        </button>
+        <div className="flex justify-center">
+          <Link href="/login" className="foco rounded-full px-3 py-1 text-rotulo font-medium text-tinta-suave hover:text-tinta hover:underline">
+            Voltar ao login
+          </Link>
         </div>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="nova-senha" className="text-rotulo font-medium text-tinta-suave block mb-1">
-              Nova senha
-            </label>
-            <input id="nova-senha"
-              type="password"
-              required
-              value={senha}
-              onChange={(e) => setSenha(e.target.value)}
-              className="foco w-full px-3 py-2.5 text-corpo bg-recuo border border-fio rounded-xl text-tinta placeholder:text-tinta-fraca hover:border-fio-forte transition-[border-color] duration-150 ease-out"
-            />
-          </div>
-          <div>
-            <label htmlFor="confirmar-senha" className="text-rotulo font-medium text-tinta-suave block mb-1">
-              Confirmar senha
-            </label>
-            <input id="confirmar-senha"
-              type="password"
-              required
-              value={confirmar}
-              onChange={(e) => setConfirmar(e.target.value)}
-              className="foco w-full px-3 py-2.5 text-corpo bg-recuo border border-fio rounded-xl text-tinta placeholder:text-tinta-fraca hover:border-fio-forte transition-[border-color] duration-150 ease-out"
-            />
-          </div>
-          {erro && (
-            <p className="text-rotulo font-medium text-risco bg-risco-fraco rounded-lg px-3 py-2">
-              {erro}
-            </p>
-          )}
-          <button
-            type="submit"
-            disabled={loading}
-            className="foco w-full py-2.5 text-corpo font-semibold text-acento-tinta bg-acento-solido hover:bg-acento-solido-hover rounded-xl flex items-center justify-center gap-2 disabled:opacity-60"
-          >
-            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-            Salvar nova senha
-          </button>
-        </form>
-      </div>
-    </div>
+      </form>
+    </MolduraDeAcesso>
   );
 }
