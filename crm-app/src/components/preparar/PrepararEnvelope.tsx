@@ -8,6 +8,9 @@ import {
   ArrowRight,
   Check,
   ChevronDown,
+  ChevronUp,
+  FileText,
+  Undo2,
   Copy,
   KeyRound,
   Loader2,
@@ -95,26 +98,31 @@ function CartaoDestinatario({
   aoRemover: () => void;
   indice: number;
 }) {
-  const cor = corDoDestinatario(d.cor);
   const [codigoAberto, setCodigoAberto] = useState(d.tem_codigo || !!d.codigo_acesso);
   return (
-    <div className="surge flex gap-3 rounded-2xl border border-fio bg-superficie p-4 shadow-cartao" style={{ borderLeft: `5px solid ${cor.borda}`, ["--atraso" as string]: `${indice * 40}ms` }}>
-      {sequencial && (
-        <div className="flex flex-col items-center gap-1 pt-6">
-          <label className="sr-only" htmlFor={`ordem-${d.chave}`}>Ordem</label>
-          <input
-            id={`ordem-${d.chave}`}
-            type="number"
-            min={1}
-            max={99}
-            value={d.ordem}
-            onChange={(e) => aoMudar({ ordem: limitar(Number(e.target.value) || 1, 1, 99) })}
-            className="foco h-10 w-12 rounded-lg border border-fio bg-recuo text-center text-corpo font-semibold tabular"
-            title="Ordem de assinatura (números iguais assinam juntos)"
-          />
-          <GripVertical className="h-4 w-4 text-tinta-fraca" aria-hidden />
-        </div>
-      )}
+    <div className="surge flex gap-4 rounded-3xl bg-superficie p-5 shadow-cartao" style={{ ["--atraso" as string]: `${indice * 40}ms` }}>
+      {/* Coluna da esquerda: a ordem em número grande (com ordem) ou o avatar. */}
+      <div className="flex w-14 shrink-0 flex-col items-center gap-2 pt-1">
+        {sequencial ? (
+          <>
+            <label className="sr-only" htmlFor={`ordem-${d.chave}`}>Ordem</label>
+            <input
+              id={`ordem-${d.chave}`}
+              type="number"
+              min={1}
+              max={99}
+              value={d.ordem}
+              onChange={(e) => aoMudar({ ordem: limitar(Number(e.target.value) || 1, 1, 99) })}
+              className="foco h-14 w-14 rounded-2xl bg-recuo text-center text-3xl font-light tabular"
+              title="Ordem de assinatura (números iguais assinam juntos)"
+            />
+            <GripVertical className="h-4 w-4 text-tinta-fraca" aria-hidden />
+          </>
+        ) : (
+          <Avatar nome={d.nome || "?"} cor={d.cor} />
+        )}
+      </div>
+
       <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
         <Campo rotulo="Nome" obrigatorio>
           {(p) => <Entrada {...p} value={d.nome} placeholder="Nome completo" onChange={(e) => aoMudar({ nome: e.target.value })} />}
@@ -124,34 +132,54 @@ function CartaoDestinatario({
             <Entrada {...p} type="email" value={d.email} placeholder="pessoa@empresa.com" onChange={(e) => aoMudar({ email: e.target.value })} />
           )}
         </Campo>
-        <Campo rotulo="Ação">
-          {(p) => (
-            <Selecao {...p} value={d.papel} onChange={(e) => aoMudar({ papel: e.target.value as PapelDestinatario })}>
+
+        {/* Ação em pílulas, no lugar do <select>. */}
+        <div className="flex flex-col gap-1 sm:col-span-2">
+          <span className="text-rotulo font-medium text-tinta-suave">Ação</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex gap-1 rounded-full bg-recuo p-1" role="radiogroup" aria-label="Ação">
               {(Object.keys(ROTULO_PAPEL_DESTINATARIO) as PapelDestinatario[]).map((k) => (
-                <option key={k} value={k}>{ROTULO_PAPEL_DESTINATARIO[k]}</option>
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={d.papel === k}
+                  onClick={() => aoMudar({ papel: k })}
+                  className={`foco rounded-full px-3.5 py-1.5 text-rotulo font-medium transition-[background-color,color] duration-150 ease-out ${
+                    d.papel === k ? "bg-acento-solido text-acento-tinta" : "text-tinta-suave hover:text-tinta"
+                  }`}
+                >
+                  {ROTULO_PAPEL_DESTINATARIO[k]}
+                </button>
               ))}
-            </Selecao>
-          )}
-        </Campo>
-        <div className="flex items-end">
-          {codigoAberto ? (
-            <Campo
-              rotulo="Código de acesso"
-              className="w-full"
-              dica={d.tem_codigo && !d.codigo_acesso ? "Já definido. Digite para trocar." : "Combine com a pessoa por telefone/WhatsApp."}
-            >
-              {(p) => (
-                <Entrada {...p} value={d.codigo_acesso} placeholder={d.tem_codigo ? "••••••" : "Ex.: 4821"} onChange={(e) => aoMudar({ codigo_acesso: e.target.value })} />
-              )}
-            </Campo>
-          ) : (
-            <button type="button" onClick={() => setCodigoAberto(true)} className="foco mb-2 inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-rotulo font-medium text-acento hover:bg-acento-fraco">
-              <KeyRound className="h-3.5 w-3.5" aria-hidden /> Exigir código de acesso
-            </button>
-          )}
+            </div>
+            {codigoAberto ? (
+              <div className="min-w-48 flex-1">
+                <Campo rotulo="Código de acesso" dica={d.tem_codigo && !d.codigo_acesso ? "Já definido. Digite para trocar." : "Combine com a pessoa por telefone/WhatsApp."}>
+                  {(p) => (
+                    <Entrada {...p} value={d.codigo_acesso} placeholder={d.tem_codigo ? "••••••" : "Ex.: 4821"} onChange={(e) => aoMudar({ codigo_acesso: e.target.value })} />
+                  )}
+                </Campo>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setCodigoAberto(true)}
+                className="foco inline-flex items-center gap-1.5 rounded-full border border-fio px-3.5 py-1.5 text-rotulo font-medium text-tinta-suave hover:border-fio-forte hover:text-tinta"
+              >
+                <KeyRound className="h-3.5 w-3.5" aria-hidden /> Exigir código de acesso
+              </button>
+            )}
+          </div>
         </div>
       </div>
-      <button type="button" onClick={aoRemover} aria-label={`Remover ${d.nome || "destinatário"}`} className="foco h-fit rounded-lg p-2 text-tinta-fraca hover:bg-risco-fraco hover:text-risco">
+
+      <button
+        type="button"
+        onClick={aoRemover}
+        aria-label={`Remover ${d.nome || "destinatário"}`}
+        className="foco flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-tinta-fraca hover:bg-risco-fraco hover:text-risco"
+      >
         <Trash2 className="h-4 w-4" aria-hidden />
       </button>
     </div>
@@ -457,28 +485,40 @@ export function PrepararEnvelope({
   const ordenados = [...dests].sort((a, b) => (sequencial ? a.ordem - b.ordem : 0));
 
   /* ---------- tela ---------- */
+  const totalCampos = campos.length;
+  const assinantes = participantes.length;
+
   return (
-    <div className="min-h-[calc(100vh-4rem)]">
-      {/* Barra do assistente */}
-      <div className="sticky top-16 z-30 border-b border-fio bg-superficie">
+    <div className="flex min-h-[calc(100vh-4.5rem)] flex-col">
+      {/* Barra do assistente: passos numa pílula branca, como a navegação do Luma. */}
+      <div className="sticky top-18 z-30 bg-fundo/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-pagina flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
-          <Link href="/documentos?pasta=rascunhos" className="foco inline-flex items-center gap-1 rounded-lg px-2 py-1 text-rotulo font-medium text-tinta-suave hover:bg-recuo hover:text-tinta">
-            <ArrowLeft className="h-4 w-4" aria-hidden /> Rascunhos
+          <Link
+            href="/documentos?pasta=rascunhos"
+            className="foco flex h-10 w-10 items-center justify-center rounded-full bg-superficie text-tinta-suave shadow-cartao hover:text-tinta"
+            aria-label="Voltar aos rascunhos"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden />
           </Link>
-          <ol className="flex items-center gap-1 sm:gap-2" aria-label="Passos">
-            {PASSOS.map((p, i) => {
+          <ol className="flex items-center gap-1 rounded-full bg-superficie p-1 shadow-cartao" aria-label="Passos">
+            {PASSOS.map((p) => {
               const feito = passo > p.id;
               const atual = passo === p.id;
               return (
-                <li key={p.id} className="flex items-center gap-1 sm:gap-2">
-                  {i > 0 && <span className="h-px w-4 bg-fio-forte sm:w-8" aria-hidden />}
+                <li key={p.id}>
                   <button
                     type="button"
                     onClick={() => irPara(p.id)}
                     aria-current={atual ? "step" : undefined}
-                    className={`foco flex items-center gap-2 rounded-full px-2 py-1 text-rotulo font-semibold ${atual ? "text-acento" : feito ? "text-tinta" : "text-tinta-fraca"}`}
+                    className={`foco flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-rotulo font-medium transition-[background-color,color] duration-150 ease-out ${
+                      atual ? "bg-acento-solido text-acento-tinta" : feito ? "text-tinta hover:bg-recuo" : "text-tinta-fraca hover:bg-recuo"
+                    }`}
                   >
-                    <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] ${atual ? "bg-acento-solido text-acento-tinta" : feito ? "bg-ok-solido text-ok-tinta" : "bg-recuo text-tinta-suave"}`}>
+                    <span
+                      className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] tabular ${
+                        atual ? "bg-white/15" : feito ? "bg-tinta text-fundo" : "bg-recuo"
+                      }`}
+                    >
                       {feito ? <Check className="h-3.5 w-3.5" aria-hidden /> : p.id}
                     </span>
                     <span className="hidden sm:inline">{p.rotulo}</span>
@@ -517,24 +557,34 @@ export function PrepararEnvelope({
         )}
       </div>
 
+      {/* ============ PASSO 1 — destinatários ============ */}
       {passo === 1 && (
-        <div className="mx-auto grid max-w-pagina gap-8 px-4 py-8 sm:px-6 lg:grid-cols-[1fr_360px]">
+        <div className="mx-auto grid w-full max-w-pagina gap-8 px-4 pb-12 pt-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="min-w-0">
-            <h1 className="text-4xl font-light leading-tight tracking-tight">Quem vai receber este documento?</h1>
-            <p className="mt-1 text-corpo text-tinta-suave">
-              Inclua quem assina, quem aprova e quem só recebe a via final.
-            </p>
+            <p className="text-rotulo text-tinta-suave">Passo 1 de 3</p>
+            <h1 className="mt-1 text-5xl font-light leading-none tracking-tight">Destinatários</h1>
+            <p className="mt-3 max-w-[60ch] text-corpo text-tinta-suave">Inclua quem assina, quem aprova e quem só recebe a via final.</p>
 
-            <label className="mt-6 flex w-fit cursor-pointer items-center gap-3 rounded-xl border border-fio bg-superficie px-4 py-3">
-              <input type="checkbox" className="h-4 w-4 accent-[var(--cor-acento)]" checked={sequencial} onChange={(e) => {
-                setSequencial(e.target.checked);
-                if (e.target.checked) setDests((ds) => ds.map((d, i) => ({ ...d, ordem: i + 1 })));
-              }} />
+            {/* Ordem de assinatura como um interruptor. */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={sequencial}
+              onClick={() => {
+                const v = !sequencial;
+                setSequencial(v);
+                if (v) setDests((ds) => ds.map((d, i) => ({ ...d, ordem: i + 1 })));
+              }}
+              className="foco mt-6 flex w-full max-w-xl items-center gap-4 rounded-3xl bg-superficie p-4 text-left shadow-cartao"
+            >
+              <span className={`relative h-7 w-12 shrink-0 rounded-full transition-[background-color] duration-150 ease-out ${sequencial ? "bg-tinta" : "bg-fio-forte"}`} aria-hidden>
+                <span className={`absolute top-1 h-5 w-5 rounded-full bg-superficie shadow-cartao transition-[left] duration-150 ease-out ${sequencial ? "left-6" : "left-1"}`} />
+              </span>
               <span>
-                <span className="block text-corpo font-semibold">Definir ordem de assinatura</span>
+                <span className="block text-corpo font-medium">Definir ordem de assinatura</span>
                 <span className="block text-rotulo text-tinta-suave">Cada pessoa só recebe o e-mail depois que a anterior assinar.</span>
               </span>
-            </label>
+            </button>
 
             <div className="mt-5 flex flex-col gap-3">
               {ordenados.map((d, i) => (
@@ -552,9 +602,9 @@ export function PrepararEnvelope({
               ))}
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Botao icone={UserPlus} onClick={() => adicionar()}>Adicionar destinatário</Botao>
+              <Botao variante="primario" icone={UserPlus} onClick={() => adicionar()}>Adicionar destinatário</Botao>
               {!jaSouDestinatario && (
-                <Botao variante="sutil" icone={Users} onClick={() => adicionar({ nome: eu.nome, email: eu.email })}>
+                <Botao icone={Users} onClick={() => adicionar({ nome: eu.nome, email: eu.email })}>
                   Eu também assino
                 </Botao>
               )}
@@ -562,8 +612,22 @@ export function PrepararEnvelope({
           </div>
 
           <aside className="flex flex-col gap-4">
-            <div className="rounded-2xl border border-fio bg-superficie p-5 shadow-cartao">
-              <h2 className="text-corpo-lg font-semibold">Mensagem</h2>
+            {/* O documento como um cartão com brilho (os cartões da faixa preta do Luma). */}
+            <div className="cartao-brilho flex aspect-[16/10] flex-col justify-between rounded-3xl p-5 text-white">
+              <span className="flex items-center justify-between text-rotulo text-white/70">
+                Documento
+                <FileText className="h-4 w-4" aria-hidden />
+              </span>
+              <span>
+                <span className="line-clamp-2 text-corpo-lg font-medium leading-snug">{documento.arquivo_nome}</span>
+                <span className="mt-1 block text-rotulo text-white/70 tabular">
+                  {documento.paginas} {documento.paginas === 1 ? "página" : "páginas"}
+                </span>
+              </span>
+            </div>
+
+            <div className="rounded-3xl bg-superficie p-6 shadow-cartao">
+              <h2 className="text-2xl font-light tracking-tight">Mensagem</h2>
               <div className="mt-4 flex flex-col gap-4">
                 <Campo rotulo="Assunto do e-mail" obrigatorio>
                   {(p) => <Entrada {...p} value={titulo} maxLength={200} onChange={(e) => setTitulo(e.target.value)} />}
@@ -573,51 +637,65 @@ export function PrepararEnvelope({
                 </Campo>
               </div>
             </div>
-            <div className="rounded-2xl border border-fio bg-superficie p-5 shadow-cartao">
-              <h2 className="text-corpo-lg font-semibold">Prazos e lembretes</h2>
+            <div className="rounded-3xl bg-superficie p-6 shadow-cartao">
+              <h2 className="text-2xl font-light tracking-tight">Prazos e lembretes</h2>
               <div className="mt-4 flex flex-col gap-4">
                 <Campo rotulo="Expira em" dica="Depois desta data ninguém mais consegue assinar.">
                   {(p) => <Entrada {...p} type="date" value={expira} onChange={(e) => setExpira(e.target.value)} />}
                 </Campo>
-                <Campo rotulo="Lembrete automático">
-                  {(p) => (
-                    <Selecao {...p} value={lembrete} onChange={(e) => setLembrete(Number(e.target.value))}>
-                      <option value={0}>Não lembrar</option>
-                      <option value={1}>Todo dia</option>
-                      <option value={2}>A cada 2 dias</option>
-                      <option value={3}>A cada 3 dias</option>
-                      <option value={7}>Toda semana</option>
-                    </Selecao>
-                  )}
-                </Campo>
+                <div className="flex flex-col gap-1">
+                  <span className="text-rotulo font-medium text-tinta-suave">Lembrete automático</span>
+                  <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Lembrete automático">
+                    {[
+                      [0, "Não lembrar"],
+                      [1, "Todo dia"],
+                      [2, "2 dias"],
+                      [3, "3 dias"],
+                      [7, "Semanal"],
+                    ].map(([v, r]) => (
+                      <button
+                        key={v}
+                        type="button"
+                        role="radio"
+                        aria-checked={lembrete === v}
+                        onClick={() => setLembrete(v as number)}
+                        className={`foco rounded-full px-3.5 py-1.5 text-rotulo font-medium transition-[background-color,color] duration-150 ease-out ${
+                          lembrete === v ? "bg-acento-solido text-acento-tinta" : "bg-recuo text-tinta-suave hover:text-tinta"
+                        }`}
+                      >
+                        {r}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
-            <p className="flex items-start gap-2 px-1 text-rotulo text-tinta-suave">
-              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-              <span>Arquivo: <strong className="text-tinta">{documento.arquivo_nome}</strong> · {documento.paginas} página(s)</span>
-            </p>
           </aside>
         </div>
       )}
 
+      {/* ============ PASSO 2 — campos no documento ============ */}
       {passo === 2 && (
-        <div className="mx-auto grid max-w-pagina gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[250px_1fr_260px]">
+        <div className="mx-auto grid w-full max-w-pagina gap-6 px-4 pb-12 pt-4 sm:px-6 lg:grid-cols-[260px_minmax(0,1fr)_280px]">
           {/* Paleta */}
-          <aside className="lg:sticky lg:top-36 lg:h-fit">
-            <p className="mb-2 text-rotulo font-semibold uppercase tracking-wide text-tinta-suave">Campos de</p>
+          <aside className="lg:sticky lg:top-40 lg:h-fit">
+            <p className="text-rotulo text-tinta-suave">Passo 2 de 3</p>
+            <h1 className="mt-1 text-4xl font-light leading-none tracking-tight">Campos</h1>
+
+            <p className="mb-2 mt-6 text-rotulo text-tinta-suave">Campos de</p>
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setMenuDest((m) => !m)}
                 aria-expanded={menuDest}
-                className="foco flex w-full items-center gap-2 rounded-xl border border-fio bg-superficie px-3 py-2.5 text-left"
+                className="foco flex w-full items-center gap-2 rounded-full bg-superficie py-1.5 pl-1.5 pr-4 text-left shadow-cartao"
               >
-                {destAtivo && <Avatar nome={destAtivo.nome} cor={destAtivo.cor} tamanho="sm" />}
-                <span className="min-w-0 flex-1 truncate text-corpo font-semibold">{destAtivo?.nome || "—"}</span>
+                {destAtivo && <Avatar nome={destAtivo.nome} cor={destAtivo.cor} />}
+                <span className="min-w-0 flex-1 truncate text-corpo font-medium">{destAtivo?.nome || "—"}</span>
                 <ChevronDown className="h-4 w-4 text-tinta-suave" aria-hidden />
               </button>
               {menuDest && (
-                <ul className="absolute z-30 mt-1 w-full rounded-xl border border-fio bg-superficie p-1 shadow-flutuante">
+                <ul className="absolute z-30 mt-2 w-full rounded-3xl bg-superficie p-1.5 shadow-flutuante">
                   {participantes.map((d) => (
                     <li key={d.chave}>
                       <button
@@ -626,7 +704,7 @@ export function PrepararEnvelope({
                           setAtivo(d.chave);
                           setMenuDest(false);
                         }}
-                        className="foco flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left hover:bg-recuo"
+                        className={`foco flex w-full items-center gap-2 rounded-full px-2 py-1.5 text-left hover:bg-recuo ${d.chave === destAtivo?.chave ? "bg-recuo" : ""}`}
                       >
                         <Avatar nome={d.nome} cor={d.cor} tamanho="sm" />
                         <span className="min-w-0 flex-1 truncate text-corpo">{d.nome}</span>
@@ -638,11 +716,10 @@ export function PrepararEnvelope({
               )}
             </div>
 
-            <p className="mb-2 mt-5 text-rotulo font-semibold uppercase tracking-wide text-tinta-suave">Arraste para o documento</p>
+            <p className="mb-2 mt-6 text-rotulo text-tinta-suave">Arraste para o documento</p>
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
               {TIPOS.map((t) => {
                 const Icone = ICONE_CAMPO[t];
-                const cor = corDoDestinatario(destAtivo?.cor ?? 0);
                 const on = armado === t;
                 return (
                   <button
@@ -655,10 +732,12 @@ export function PrepararEnvelope({
                     }}
                     onClick={() => setArmado(on ? null : t)}
                     aria-pressed={on}
-                    className={`foco flex cursor-grab items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-corpo font-medium transition-[background-color,border-color] duration-150 ease-out active:cursor-grabbing ${on ? "border-acento bg-acento-fraco" : "border-fio bg-superficie hover:border-fio-forte"}`}
+                    className={`foco flex cursor-grab items-center gap-3 rounded-full py-1.5 pl-1.5 pr-4 text-left text-corpo font-medium transition-[background-color,color] duration-150 ease-out active:cursor-grabbing ${
+                      on ? "bg-acento-solido text-acento-tinta" : "bg-superficie shadow-cartao hover:bg-recuo"
+                    }`}
                   >
-                    <span className="flex h-6 w-6 items-center justify-center rounded" style={{ background: cor.fundo, color: cor.tinta }}>
-                      <Icone className="h-3.5 w-3.5" aria-hidden />
+                    <span className={`flex h-8 w-8 items-center justify-center rounded-full ${on ? "bg-white/15" : "bg-recuo"}`}>
+                      <Icone className="h-4 w-4" aria-hidden />
                     </span>
                     {ROTULO_TIPO_CAMPO[t]}
                   </button>
@@ -670,8 +749,14 @@ export function PrepararEnvelope({
             </p>
           </aside>
 
-          {/* Documento */}
-          <div className={`min-w-0 rounded-2xl bg-recuo p-3 sm:p-6 ${armado ? "cursor-crosshair" : ""}`}>
+          {/* Documento sobre a faixa preta */}
+          <div className={`min-w-0 rounded-3xl bg-noite p-4 sm:p-8 ${armado ? "cursor-crosshair" : ""}`}>
+            <div className="mb-4 flex items-center justify-between text-rotulo text-noite-tinta">
+              <span className="truncate">{documento.arquivo_nome}</span>
+              <span className="shrink-0 tabular">
+                {documento.paginas} pág. · {totalCampos} {totalCampos === 1 ? "campo" : "campos"}
+              </span>
+            </div>
             <DocumentoPdf
               url={urlPdf}
               larguraMaxima={820}
@@ -704,17 +789,17 @@ export function PrepararEnvelope({
             />
           </div>
 
-          {/* Propriedades */}
-          <aside className="lg:sticky lg:top-36 lg:h-fit">
+          {/* Propriedades / resumo */}
+          <aside className="flex flex-col gap-4 lg:sticky lg:top-40 lg:h-fit">
             {campoSel ? (
-              <div className="rounded-2xl border border-fio bg-superficie p-4 shadow-cartao">
+              <div className="rounded-3xl bg-superficie p-5 shadow-cartao">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-corpo font-semibold">{ROTULO_TIPO_CAMPO[campoSel.tipo]}</h2>
-                  <button type="button" aria-label="Fechar" onClick={() => setSelecionado(null)} className="foco rounded p-1 text-tinta-fraca hover:bg-recuo">
+                  <h2 className="text-2xl font-light tracking-tight">{ROTULO_TIPO_CAMPO[campoSel.tipo]}</h2>
+                  <button type="button" aria-label="Fechar" onClick={() => setSelecionado(null)} className="foco flex h-8 w-8 items-center justify-center rounded-full text-tinta-fraca hover:bg-recuo">
                     <X className="h-4 w-4" aria-hidden />
                   </button>
                 </div>
-                <div className="mt-3 flex flex-col gap-3">
+                <div className="mt-4 flex flex-col gap-3">
                   <Campo rotulo="Destinatário">
                     {(p) => (
                       <Selecao {...p} value={campoSel.destinatario} onChange={(e) => mudarCampo(campoSel.chave, { destinatario: e.target.value })}>
@@ -730,10 +815,18 @@ export function PrepararEnvelope({
                     </Campo>
                   )}
                   {campoSel.tipo !== "data" && campoSel.tipo !== "nome" && campoSel.tipo !== "email" && (
-                    <label className="flex items-center gap-2 text-corpo">
-                      <input type="checkbox" className="h-4 w-4 accent-[var(--cor-acento)]" checked={campoSel.obrigatorio} onChange={(e) => mudarCampo(campoSel.chave, { obrigatorio: e.target.checked })} />
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={campoSel.obrigatorio}
+                      onClick={() => mudarCampo(campoSel.chave, { obrigatorio: !campoSel.obrigatorio })}
+                      className="foco flex items-center gap-3 rounded-full text-left text-corpo"
+                    >
+                      <span className={`relative h-6 w-10 shrink-0 rounded-full transition-[background-color] duration-150 ease-out ${campoSel.obrigatorio ? "bg-tinta" : "bg-fio-forte"}`} aria-hidden>
+                        <span className={`absolute top-1 h-4 w-4 rounded-full bg-superficie transition-[left] duration-150 ease-out ${campoSel.obrigatorio ? "left-5" : "left-1"}`} />
+                      </span>
                       Obrigatório
-                    </label>
+                    </button>
                   )}
                   <p className="text-rotulo text-tinta-suave">
                     {campoSel.tipo === "data" || campoSel.tipo === "nome" || campoSel.tipo === "email"
@@ -747,81 +840,134 @@ export function PrepararEnvelope({
                 </div>
               </div>
             ) : (
-              <div className="rounded-2xl border border-fio bg-superficie p-4 shadow-cartao">
-                <h2 className="text-corpo font-semibold">Resumo</h2>
-                <ul className="mt-3 flex flex-col gap-2">
+              <div className="rounded-3xl bg-superficie p-5 shadow-cartao">
+                <div className="flex items-end justify-between">
+                  <h2 className="text-2xl font-light tracking-tight">Resumo</h2>
+                  <span className="text-4xl font-light leading-none tracking-tight tabular">
+                    {totalCampos}
+                    <span className="ml-1 text-rotulo font-normal tracking-normal text-tinta-fraca">campos</span>
+                  </span>
+                </div>
+                <ul className="mt-4 flex flex-col gap-1">
                   {participantes.map((d) => (
-                    <li key={d.chave} className="flex items-center gap-2">
-                      <Avatar nome={d.nome} cor={d.cor} tamanho="sm" />
-                      <span className="min-w-0 flex-1 truncate text-corpo">{d.nome}</span>
-                      <span className="text-rotulo text-tinta-suave tabular">{contagemPorDest.get(d.chave) || 0} campo(s)</span>
+                    <li key={d.chave}>
+                      <button
+                        type="button"
+                        onClick={() => setAtivo(d.chave)}
+                        className={`foco flex w-full items-center gap-2 rounded-full py-1 pl-1 pr-3 text-left hover:bg-recuo ${d.chave === destAtivo?.chave ? "bg-recuo" : ""}`}
+                      >
+                        <Avatar nome={d.nome} cor={d.cor} tamanho="sm" />
+                        <span className="min-w-0 flex-1 truncate text-corpo">{d.nome}</span>
+                        <span className="text-rotulo text-tinta-suave tabular">{contagemPorDest.get(d.chave) || 0}</span>
+                      </button>
                     </li>
                   ))}
                 </ul>
                 {historico.length > 0 && (
-                  <button type="button" onClick={desfazer} className="foco mt-4 text-rotulo font-medium text-acento hover:underline">
-                    Desfazer última alteração
+                  <button type="button" onClick={desfazer} className="foco mt-4 inline-flex items-center gap-1.5 rounded-full border border-fio px-3.5 py-1.5 text-rotulo font-medium hover:border-fio-forte">
+                    <Undo2 className="h-3.5 w-3.5" aria-hidden /> Desfazer
                   </button>
                 )}
-                <p className="mt-4 rounded-lg bg-info-fraco p-3 text-rotulo text-info">
-                  Quem não tiver campo de assinatura assina na <strong>folha de assinaturas</strong> que vai ao final do PDF. Posicionar campos é opcional.
-                </p>
               </div>
             )}
+            <p className="flex items-start gap-2 rounded-3xl bg-recuo p-4 text-rotulo text-tinta-suave">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span>
+                Quem não tiver campo de assinatura assina na <strong className="text-tinta">folha de assinaturas</strong> que vai ao final do PDF. Posicionar campos é opcional.
+              </span>
+            </p>
           </aside>
         </div>
       )}
 
+      {/* ============ PASSO 3 — revisar e enviar ============ */}
       {passo === 3 && (
-        <div className="mx-auto grid max-w-leitura gap-6 px-4 py-8 sm:px-6">
-          <div>
-            <h1 className="text-4xl font-light leading-tight tracking-tight">Revise e envie</h1>
-            <p className="mt-1 text-corpo text-tinta-suave">Confira quem recebe, em que ordem, e a mensagem do e-mail.</p>
-          </div>
-          <div className="rounded-2xl border border-fio bg-superficie p-6 shadow-cartao">
-            <p className="text-rotulo font-semibold uppercase tracking-wide text-tinta-suave">Assunto</p>
-            <p className="mt-1 text-corpo-lg font-semibold">{titulo}</p>
-            {mensagem && <p className="mt-3 whitespace-pre-line border-l-2 border-acento pl-3 text-corpo text-tinta-suave">{mensagem}</p>}
-            <div className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-rotulo text-tinta-suave">
-              <span>{documento.arquivo_nome} · {documento.paginas} pág.</span>
-              <span>{sequencial ? "Ordem sequencial" : "Todos ao mesmo tempo"}</span>
-              <span>{expira ? `Expira em ${new Date(`${expira}T12:00:00`).toLocaleDateString("pt-BR")}` : "Sem data de expiração"}</span>
-              <span>{lembrete ? `Lembrete a cada ${lembrete} dia(s)` : "Sem lembrete automático"}</span>
+        <>
+          <div className="mx-auto w-full max-w-pagina px-4 pb-10 pt-4 sm:px-6">
+            <p className="text-rotulo text-tinta-suave">Passo 3 de 3</p>
+            <h1 className="mt-1 text-5xl font-light leading-none tracking-tight">Revise e envie</h1>
+            <p className="mt-3 text-corpo text-tinta-suave">Confira quem recebe, em que ordem, e a mensagem do e-mail.</p>
+
+            {/* Números do envelope, como os cartões de métrica do Luma. */}
+            <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {[
+                [String(assinantes), assinantes === 1 ? "pessoa assina ou aprova" : "pessoas assinam ou aprovam"],
+                [String(totalCampos), totalCampos === 1 ? "campo posicionado" : "campos posicionados"],
+                [String(documento.paginas), documento.paginas === 1 ? "página" : "páginas"],
+                [expira ? new Date(`${expira}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : "—", expira ? "expira em" : "sem expiração"],
+              ].map(([v, r]) => (
+                <div key={r} className="flex min-h-32 flex-col rounded-3xl bg-superficie p-5 shadow-cartao">
+                  <span className="text-rotulo text-tinta-suave">{r}</span>
+                  <span className="mt-auto text-5xl font-light leading-none tracking-tight tabular">{v}</span>
+                </div>
+              ))}
             </div>
           </div>
 
-          <div className="rounded-2xl border border-fio bg-superficie p-6 shadow-cartao">
-            <h2 className="text-corpo-lg font-semibold">Fluxo de assinatura</h2>
-            <ol className="mt-4 flex flex-col">
-              {ordenados.map((d, i) => {
-                const n = contagemPorDest.get(d.chave) || 0;
-                return (
-                  <li key={d.chave} className="relative flex gap-4 pb-5 last:pb-0">
-                    {i < ordenados.length - 1 && <span className="absolute left-[18px] top-10 h-[calc(100%-2.5rem)] w-px bg-fio-forte" aria-hidden />}
-                    <Avatar nome={d.nome} cor={d.cor} />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-corpo font-semibold">
-                        {sequencial && d.papel !== "copia" && <span className="mr-2 text-tinta-fraca tabular">{d.ordem}.</span>}
-                        {d.nome} <span className="font-normal text-tinta-suave">· {d.email}</span>
-                      </p>
-                      <p className="text-rotulo text-tinta-suave">
-                        {ROTULO_PAPEL_DESTINATARIO[d.papel]}
-                        {d.papel !== "copia" && (n ? ` · ${n} campo(s) posicionado(s)` : " · assina na folha de assinaturas")}
-                        {(d.tem_codigo || d.codigo_acesso) && " · com código de acesso"}
-                      </p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-          <div className="flex justify-end gap-2">
-            <Botao onClick={() => irPara(2)} icone={ArrowLeft}>Voltar aos campos</Botao>
-            <Botao variante="primario" tamanho="lg" icone={enviando ? Loader2 : Send} carregando={enviando} onClick={enviar}>
-              Enviar para assinatura
-            </Botao>
-          </div>
-        </div>
+          {/* Faixa preta: a mensagem e o fluxo. */}
+          <section className="relative flex-1 rounded-t-3xl bg-noite text-white">
+            <span className="absolute -top-3 left-1/2 flex h-6 w-14 -translate-x-1/2 items-center justify-center rounded-full bg-noite text-noite-tinta" aria-hidden>
+              <ChevronUp className="h-3.5 w-3.5" />
+            </span>
+            <div className="mx-auto grid w-full max-w-pagina gap-6 px-4 py-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+              <div className="rounded-3xl bg-noite-2 p-6">
+                <p className="text-rotulo text-noite-tinta">Assunto</p>
+                <p className="mt-1 text-2xl font-light tracking-tight">{titulo}</p>
+                {mensagem && <p className="mt-4 whitespace-pre-line border-l-2 border-marca-lilas pl-4 text-corpo text-white/80">{mensagem}</p>}
+                <div className="mt-6 flex flex-wrap gap-2 text-[11px]">
+                  {[
+                    `${documento.arquivo_nome}`,
+                    sequencial ? "Ordem sequencial" : "Todos ao mesmo tempo",
+                    lembrete ? `Lembrete a cada ${lembrete} dia(s)` : "Sem lembrete automático",
+                  ].map((t) => (
+                    <span key={t} className="max-w-full truncate rounded-full border border-noite-fio px-3 py-1 text-noite-tinta">{t}</span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-3xl bg-noite-2 p-6">
+                <h2 className="text-2xl font-light tracking-tight">Fluxo de assinatura</h2>
+                <ol className="mt-5 flex flex-col">
+                  {ordenados.map((d, i) => {
+                    const n = contagemPorDest.get(d.chave) || 0;
+                    return (
+                      <li key={d.chave} className="relative flex gap-4 pb-5 last:pb-0">
+                        {i < ordenados.length - 1 && <span className="absolute left-5 top-11 h-[calc(100%-2.75rem)] w-px bg-noite-fio" aria-hidden />}
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-noite-fio text-xl font-light tabular">
+                          {sequencial && d.papel !== "copia" ? d.ordem : i + 1}
+                        </span>
+                        <div className="min-w-0 flex-1 pt-0.5">
+                          <p className="truncate text-corpo font-medium">
+                            {d.nome} <span className="font-normal text-noite-tinta">· {d.email}</span>
+                          </p>
+                          <p className="text-rotulo text-noite-tinta">
+                            {ROTULO_PAPEL_DESTINATARIO[d.papel]}
+                            {d.papel !== "copia" && (n ? ` · ${n} campo(s) posicionado(s)` : " · assina na folha de assinaturas")}
+                            {(d.tem_codigo || d.codigo_acesso) && " · com código de acesso"}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            </div>
+            <div className="mx-auto flex w-full max-w-pagina flex-wrap justify-end gap-2 px-4 pb-12 sm:px-6">
+              <button type="button" onClick={() => irPara(2)} className="foco inline-flex items-center gap-2 rounded-full border border-noite-fio px-5 py-3 text-corpo text-white hover:bg-noite-2">
+                <ArrowLeft className="h-4 w-4" aria-hidden /> Voltar aos campos
+              </button>
+              <button
+                type="button"
+                onClick={enviar}
+                disabled={enviando}
+                className="foco inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-corpo font-semibold text-noite transition-[transform] duration-150 ease-out hover:scale-[1.02] active:scale-98 disabled:opacity-60"
+              >
+                {enviando ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Send className="h-4 w-4" aria-hidden />}
+                Enviar para assinatura
+              </button>
+            </div>
+          </section>
+        </>
       )}
     </div>
   );

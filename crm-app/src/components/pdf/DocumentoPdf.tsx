@@ -161,18 +161,20 @@ export function DocumentoPdf({
     return () => obs.disconnect();
   }, [larguraMaxima]);
 
+  // Os estados de carregando/erro herdam a cor do contêiner: o mesmo visualizador
+  // aparece sobre fundo claro (detalhe, assinatura) e sobre a faixa preta (editor).
   return (
     <div ref={area} className="w-full">
       {erro ? (
-        <div className="flex flex-col items-center gap-2 py-16 text-center text-tinta-suave">
+        <div className="flex flex-col items-center gap-2 py-16 text-center opacity-70">
           <FileWarning className="h-6 w-6" aria-hidden />
           <p className="text-corpo">Não foi possível exibir o PDF.</p>
-          <a href={url} target="_blank" rel="noreferrer" className="foco text-rotulo font-medium text-acento underline">
+          <a href={url} target="_blank" rel="noreferrer" className="foco text-rotulo font-medium underline">
             Abrir o arquivo em outra aba
           </a>
         </div>
       ) : !pdf || !largura ? (
-        <div className="flex items-center justify-center py-24 text-tinta-suave">
+        <div className="flex items-center justify-center py-24 opacity-70">
           <Loader2 className="h-6 w-6 animate-spin" aria-label="Carregando documento" />
         </div>
       ) : (
@@ -188,7 +190,7 @@ export function DocumentoPdf({
                 aoSoltar={aoSoltarNaPagina ? (e, x, y) => aoSoltarNaPagina(n, e, x, y) : undefined}
               />
               {rotuloPagina && (
-                <p className="mt-2 text-center text-rotulo text-tinta-fraca tabular">
+                <p className="mt-2 text-center text-rotulo opacity-60 tabular">
                   Página {n} de {pdf.numPages}
                 </p>
               )}
